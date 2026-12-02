@@ -1,4 +1,4 @@
-# Zwift Overlay (v0.1.1)
+# Zwift Overlay (v0.1.2)
 
 Windows 向けのカスタマイズ可能な Zwift 用リアルタイム HUD オーバーレイアプリです。
 Electron + TypeScript + React + Tailwind CSS で構築されており、Zwift の画面上に Best Effort パワー・Normalized Power・W'bal タコメーター・集団タイムギャップ（Mind the Gap）・コース全体の高低差プロファイル付きインタラクティブマップを重ねて表示できます。
@@ -19,6 +19,7 @@ Electron + TypeScript + React + Tailwind CSS で構築されており、Zwift �
 - インタラクティブマップ & コース全体高低差プロファイル（デフォルト ON）
   - 全13ワールドの高解像度マップと全386コースの全体標高断面に対応
   - 現在走行中のコース全体プロファイル上に現在地ピン・走行済み区間・周囲ライダー位置を表示（同一セグメントを繰り返す周回コースでも別周回へワープせず安定追従）
+  - コースを途中でそれた場合（分岐でのターン・U ターン等）も、現在走行中の道路・進行方向に合致するコースへ左上のコース名と断面プロファイルを自動更新
   - 走行軌跡表示モードを切り替え可能（ライド全体 / 直近 5 分 / 直近 3 分 / 非表示）
   - ドラッグによるパン、ズーム、自動追従 / ヘディングアップ切替に対応
 - オプションの基本メトリクスウィジェット（初期状態 OFF）
@@ -48,7 +49,7 @@ Electron + TypeScript + React + Tailwind CSS で構築されており、Zwift �
 
 ### 方法1: インストーラーから導入する（推奨）
 
-1. 本リポジトリの Releases ページから最新の `Zwift-Overlay-Setup-0.1.1.exe` をダウンロードします。
+1. 本リポジトリの Releases ページから最新の `Zwift-Overlay-Setup-0.1.2.exe` をダウンロードします。
 2. インストーラーを実行してインストールします。
 3. スタートメニューまたはデスクトップの「Zwift Overlay」から起動します。
 
@@ -68,7 +69,7 @@ npm install
 npm run dev
 ```
 
-本番ビルドおよび Windows インストーラー（`dist/Zwift Overlay-Setup-0.1.1.exe`）を作成する場合:
+本番ビルドおよび Windows インストーラー（`dist/Zwift Overlay-Setup-0.1.2.exe`）を作成する場合:
 
 ```powershell
 npm run dist

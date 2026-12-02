@@ -39,21 +39,117 @@ export function findActiveRouteProfile(opts: {
     }
   }
   if (opts.courseId !== undefined && opts.mapX !== undefined && opts.mapY !== undefined) {
-    const candidates = ZWIFT_ROUTE_PROFILES.filter((r) => r.courseId === opts.courseId)
-    let best: ZwiftRouteProfile | null = null
-    let bestDist = Infinity
-    for (const r of candidates) {
-      for (let i = 0; i < r.points.length; i += 2) {
-        const d = Math.hypot(r.points[i][0] - opts.mapX, r.points[i][1] - opts.mapY)
-        if (d < bestDist) {
-          bestDist = d
-          best = r
-        }
-      }
-    }
-    if (best) return best
+    const nearest = findNearestRouteForPosition({
+      courseId: opts.courseId,
+      mapX: opts.mapX,
+      mapY: opts.mapY
+    })
+    if (nearest) return nearest.route
   }
   return null
+}
+
+/**
+ * 指定ルートに対する現在地 (mapX, mapY) からの最短垂線距離 (cm) と、
+ * 進行方向も一致したセグメントへの最短距離 (cm) を算出する。
+ */
+export function distanceToRoute(
+  route: ZwiftRouteProfile,
+  mapX: number,
+  mapY: number,
+  dirX?: number,
+  dirY?: number
+): { minDist: number; minAlignedDist: number } {
+  const pts = route.points
+  if (pts.length < 2) return { minDist: Infinity, minAlignedDist: Infinity }
+  const hasDir = dirX !== undefined && dirY !== undefined && Math.hypot(dirX, dirY) > 0.01
+  let minDist = Infinity
+  let minAlignedDist = Infinity
+
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i]
+    const p1 = pts[i + 1]
+    const sx = p1[0] - p0[0]
+    const sy = p1[1] - p0[1]
+    const segLenSq = sx * sx + sy * sy
+    let t = 0
+    if (segLenSq > 1) {
+      t = Math.max(0, Math.min(1, ((mapX - p0[0]) * sx + (mapY - p0[1]) * sy) / segLenSq))
+    }
+    const projX = p0[0] + sx * t
+    const projY = p0[1] + sy * t
+    const dist = Math.hypot(mapX - projX, mapY - projY)
+    if (dist < minDist) minDist = dist
+
+    let aligned = true
+    if (hasDir && segLenSq > 1) {
+      const segLen = Math.sqrt(segLenSq)
+      const dot = (sx / segLen) * dirX! + (sy / segLen) * dirY!
+      if (dot < -0.2) aligned = false
+    }
+    if (aligned && dist < minAlignedDist) {
+      minAlignedDist = dist
+    }
+  }
+
+  return { minDist, minAlignedDist }
+}
+
+/**
+ * 同一ワールド内で現在地・進行方向・直近走行軌跡に最も合致するコースを検索する。
+ * コースを途中でそれた際に、現在走行中のコースへ自動切替するために使用する。
+ */
+export function findNearestRouteForPosition(opts: {
+  courseId: number
+  mapX: number
+  mapY: number
+  dirX?: number
+  dirY?: number
+  recentPoints?: readonly [number, number][]
+  excludeRouteId?: number
+  maxDistCm?: number
+}): { route: ZwiftRouteProfile; dist: number } | null {
+  const candidates = ZWIFT_ROUTE_PROFILES.filter(
+    (r) => r.courseId === opts.courseId && r.id !== opts.excludeRouteId && r.points.length >= 2
+  )
+  if (candidates.length === 0) return null
+
+  const maxDist = opts.maxDistCm ?? 25000
+  const recent = opts.recentPoints && opts.recentPoints.length > 0 ? opts.recentPoints : []
+  let best: ZwiftRouteProfile | null = null
+  let bestScore = Infinity
+  let bestCurDist = Infinity
+
+  for (const r of candidates) {
+    const cur = distanceToRoute(r, opts.mapX, opts.mapY, opts.dirX, opts.dirY)
+    if (cur.minDist > maxDist) continue
+
+    // 進行方向が一致しているルートを強く優先
+    const dirPenalty = cur.minAlignedDist <= maxDist ? 0 : 20000
+    let baseDist = cur.minAlignedDist <= maxDist ? cur.minAlignedDist : cur.minDist
+
+    // 直近の軌跡点があれば、その軌跡全体がルートに沿っているかも評価する
+    if (recent.length > 0) {
+      let trailSum = 0
+      for (const [rx, ry] of recent) {
+        trailSum += distanceToRoute(r, rx, ry).minDist
+      }
+      const avgTrailDist = trailSum / recent.length
+      baseDist = baseDist * 0.55 + avgTrailDist * 0.45
+    }
+
+    // ほぼ同じ道路上にある複数コース間では、極端に長い超長距離ルートより標準ルートを軽く優先
+    const lengthBias = Math.min(4000, r.distanceM * 0.03)
+    const score = baseDist + dirPenalty + lengthBias
+
+    if (score < bestScore) {
+      bestScore = score
+      bestCurDist = cur.minAlignedDist <= maxDist ? cur.minAlignedDist : cur.minDist
+      best = r
+    }
+  }
+
+  return best ? { route: best, dist: bestCurDist } : null
 }
 
 /**

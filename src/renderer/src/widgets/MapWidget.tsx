@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { WORLD_MARKERS, WORLD_ROUTE } from '@shared/worldRoute'
 import { ZWIFT_WORLD_ROAD_PATHS } from '@shared/zwiftRoads'
-import { computeCourseProgress, findActiveRouteProfile } from '@shared/zwiftRoutes'
+import {
+  computeCourseProgress,
+  distanceToRoute,
+  findActiveRouteProfile,
+  findNearestRouteForPosition,
+  type ZwiftRouteProfile
+} from '@shared/zwiftRoutes'
 import {
   getWorldMapBounds,
   getWorldMapUrl,
@@ -123,6 +129,16 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
   const stableHeadingDegRef = useRef<number | null>(null)
   const travelDirRef = useRef<{ dx: number; dy: number } | undefined>(undefined)
   const progressTrackRef = useRef<{ routeId: number; progress: number; distanceM?: number } | null>(null)
+  const routeTrackRef = useRef<{
+    baseKey: string
+    overrideRoute: ZwiftRouteProfile | null
+    offRouteStreak: number
+    lastDistanceM?: number
+  }>({
+    baseKey: '',
+    overrideRoute: null,
+    offRouteStreak: 0
+  })
 
   // 実走行軌跡から地図上の進行方向角度（度）と単位ベクトルを安定算出
   const headingDeg = useMemo(() => {
@@ -156,16 +172,89 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
   }, [hasLiveWorldCoords, selfX, selfY, world, worldMeta])
 
   // 現在走行中のコース（ルート）プロファイルを特定
-  const activeRoute = useMemo(() => {
-    if (!hasLiveWorldCoords) return null
-    return findActiveRouteProfile({
+  // 元のコースから途中でそれた場合（分岐でのターン・Uターン等）は、現在走行中の道路・進行方向に合致するコースへ自動更新する
+  const { activeRoute, isOffRouteOverride } = useMemo(() => {
+    if (!hasLiveWorldCoords) {
+      return { activeRoute: null as ZwiftRouteProfile | null, isOffRouteOverride: false }
+    }
+
+    const baseRoute = findActiveRouteProfile({
       routeId: world?.routeId,
       routeName: world?.worldName,
       courseId: worldMeta.courseId,
       mapX: selfX,
       mapY: selfY
     })
-  }, [hasLiveWorldCoords, selfX, selfY, world?.routeId, world?.worldName, worldMeta.courseId])
+
+    const baseKey = `${worldMeta.courseId}:${world?.routeId ?? ''}:${world?.worldName ?? ''}`
+    const tracker = routeTrackRef.current
+    const isRideReset =
+      tracker.lastDistanceM !== undefined &&
+      world?.distanceM !== undefined &&
+      world.distanceM + 200 < tracker.lastDistanceM
+
+    if (tracker.baseKey !== baseKey || isRideReset) {
+      tracker.baseKey = baseKey
+      tracker.overrideRoute = null
+      tracker.offRouteStreak = 0
+    }
+    tracker.lastDistanceM = world?.distanceM
+
+    const currentRoute = tracker.overrideRoute ?? baseRoute
+    if (!currentRoute) {
+      return { activeRoute: null, isOffRouteOverride: false }
+    }
+
+    const dirX = travelDirRef.current?.dx
+    const dirY = travelDirRef.current?.dy
+    const { minAlignedDist } = distanceToRoute(currentRoute, selfX, selfY, dirX, dirY)
+
+    // 96点サンプリングのカーブ誤差を考慮し、180m (18,000cm) 以内かつ順方向ならコース上とみなす
+    if (minAlignedDist <= 18000) {
+      tracker.offRouteStreak = 0
+    } else {
+      tracker.offRouteStreak += 1
+      // 3回連続でコース外にいる場合、現在位置・直近軌跡に最も合致するコースへ自動切替
+      if (tracker.offRouteStreak >= 3) {
+        const recentPoints: [number, number][] = []
+        if (world?.trail && world.trail.length > 0) {
+          const step = Math.max(1, Math.floor(Math.min(world.trail.length, 24) / 4))
+          for (let i = world.trail.length - 1; i >= 0 && recentPoints.length < 4; i -= step) {
+            const tp = world.trail[i]
+            if (tp.rawX !== undefined && tp.rawY !== undefined) {
+              const mp = worldPosToMapXY(worldMeta, tp.rawX, tp.rawY)
+              recentPoints.push([mp.x, mp.y])
+            }
+          }
+        }
+        const matched = findNearestRouteForPosition({
+          courseId: worldMeta.courseId,
+          mapX: selfX,
+          mapY: selfY,
+          dirX,
+          dirY,
+          recentPoints,
+          excludeRouteId: currentRoute.id,
+          maxDistCm: 18000
+        })
+        if (matched) {
+          // 元のベースルートに戻った場合はオーバーライドを解除
+          if (baseRoute && matched.route.id === baseRoute.id) {
+            tracker.overrideRoute = null
+          } else {
+            tracker.overrideRoute = matched.route
+          }
+          tracker.offRouteStreak = 0
+        }
+      }
+    }
+
+    const resolved = tracker.overrideRoute ?? baseRoute
+    return {
+      activeRoute: resolved,
+      isOffRouteOverride: tracker.overrideRoute !== null
+    }
+  }, [hasLiveWorldCoords, selfX, selfY, world?.distanceM, world?.routeId, world?.trail, world?.worldName, worldMeta])
 
   // コース全体に対する現在地の進行度 (0.0 〜 1.0)
   // 周回コースで別周回へ飛ばないよう、同一ルート走行中の前回進行度をトラッキングする
@@ -180,20 +269,23 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
         world.distanceM + 200 < prev.distanceM
       const prevProgress = isSameRoute && !isRideReset ? prev.progress : undefined
 
+      // コースを途中でそれて別コースへ切り替わった場合は累積距離が別コース基準のため距離ガイドを使わず座標・進行方向からロックオンする
+      const distGuide = isOffRouteOverride ? undefined : world?.distanceM
+
       const next = computeCourseProgress(
         activeRoute,
         selfX,
         selfY,
         travelDirRef.current?.dx,
         travelDirRef.current?.dy,
-        world?.distanceM,
+        distGuide,
         prevProgress
       ).progress
       progressTrackRef.current = { routeId: activeRoute.id, progress: next, distanceM: world?.distanceM }
       return next
     }
     return world?.routeProgress ?? 0.52
-  }, [activeRoute, hasLiveWorldCoords, selfX, selfY, world?.distanceM, world?.routeProgress])
+  }, [activeRoute, hasLiveWorldCoords, isOffRouteOverride, selfX, selfY, world?.distanceM, world?.routeProgress])
 
   const mapTrailMode = settings.overlay.mapTrailMode ?? 'full'
 
@@ -408,7 +500,9 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
 
   const scale = config.fontScale
   const isPanned = Math.hypot(panOffset.x, panOffset.y) > unit * 5
-  const displayRouteName = world?.worldName || activeRoute?.name || worldMeta.name
+  const displayRouteName = isOffRouteOverride
+    ? (activeRoute?.name || worldMeta.name)
+    : (world?.worldName || activeRoute?.name || worldMeta.name)
 
   return (
     <div
