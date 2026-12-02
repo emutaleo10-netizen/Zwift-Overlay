@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { getSourceDisplayName, getStrings } from '@shared/i18n'
 import type { DetectedZwiftEnv, DisplayInfo } from '@shared/types/ipc'
 import type { MetricsSnapshot } from '@shared/types/metrics'
 import type { AppSettings } from '@shared/types/settings'
@@ -11,6 +12,7 @@ export function OverlaySection({ settings }: { settings: AppSettings }): React.J
   const updateSettings = useAppStore((s) => s.updateSettings)
   const mode = useAppStore((s) => s.mode)
   const [displays, setDisplays] = useState<DisplayInfo[]>([])
+  const t = getStrings(settings.overlay.language).overlay
 
   useEffect(() => {
     void window.overlayApi.listDisplays().then(setDisplays)
@@ -18,17 +20,17 @@ export function OverlaySection({ settings }: { settings: AppSettings }): React.J
 
   return (
     <Section
-      title="オーバーレイ"
-      description="Zwift は「ボーダーレスウィンドウ」または「ウィンドウ」モードで起動してください（排他的フルスクリーンでは重ねて表示できません）。"
+      title={t.title}
+      description={t.description}
       actions={
         <Button variant="primary" onClick={() => void window.overlayApi.toggleMode()}>
-          {mode === 'locked' ? '編集モードにする' : 'ロックする'}
+          {mode === 'locked' ? t.enterEditMode : t.lock}
         </Button>
       }
     >
       <div className="flex flex-wrap items-end gap-6">
         <label className="flex flex-col gap-1.5">
-          <span className="text-sm text-white/60">表示するディスプレイ</span>
+          <span className="text-sm text-white/60">{t.display}</span>
           <select
             value={settings.overlay.displayId ?? ''}
             onChange={(e) =>
@@ -36,17 +38,17 @@ export function OverlaySection({ settings }: { settings: AppSettings }): React.J
             }
             className="rounded-lg border border-white/15 bg-[#121826] px-3 py-2 text-sm text-white outline-none focus:border-orange-400"
           >
-            <option value="">プライマリディスプレイ</option>
+            <option value="">{t.primaryDisplay}</option>
             {displays.map((d) => (
               <option key={d.id} value={d.id}>
-                {d.label}（{d.width}×{d.height}
-                {d.primary ? '・プライマリ' : ''}）
+                {d.label} ({d.width}×{d.height}
+                {d.primary ? t.primarySuffix : ''})
               </option>
             ))}
           </select>
         </label>
         <label className="flex flex-col gap-1.5">
-          <span className="text-sm text-white/60">グリッド間隔（編集時のスナップ）</span>
+          <span className="text-sm text-white/60">{t.gridSnap}</span>
           <select
             value={settings.overlay.gridSize}
             onChange={(e) => void updateSettings({ overlay: { gridSize: Number(e.target.value) } })}
@@ -54,14 +56,14 @@ export function OverlaySection({ settings }: { settings: AppSettings }): React.J
           >
             {[1, 5, 10, 20].map((g) => (
               <option key={g} value={g}>
-                {g === 1 ? 'スナップなし' : `${g} px`}
+                {g === 1 ? t.noSnap : `${g} px`}
               </option>
             ))}
           </select>
         </label>
 
         <label className="flex flex-col gap-1.5">
-          <span className="text-sm text-white/60">Zwift 起動時の動作</span>
+          <span className="text-sm text-white/60">{t.launchBehavior}</span>
           <select
             value={settings.overlay.launchBehavior ?? 'ask'}
             onChange={(e) =>
@@ -71,16 +73,16 @@ export function OverlaySection({ settings }: { settings: AppSettings }): React.J
             }
             className="rounded-lg border border-white/15 bg-[#121826] px-3 py-2 text-sm text-white outline-none focus:border-orange-400"
           >
-            <option value="ask">Zwift 起動時にオーバーレイを起動するか確認する (Ask)</option>
-            <option value="auto">Zwift 起動時に自動でオーバーレイを表示する</option>
-            <option value="always">常にオーバーレイを表示する（Zwift 未起動時も表示）</option>
+            <option value="ask">{t.launchAsk}</option>
+            <option value="auto">{t.launchAuto}</option>
+            <option value="always">{t.launchAlways}</option>
           </select>
         </label>
 
         <span className="pb-2 text-sm text-white/50">
-          現在:{' '}
+          {t.currentStatus}{' '}
           <span className={mode === 'edit' ? 'text-sky-300' : 'text-emerald-300'}>
-            {mode === 'edit' ? '編集モード' : 'ロック中（クリックスルー）'}
+            {mode === 'edit' ? t.statusEdit : t.statusLocked}
           </span>
         </span>
       </div>
@@ -94,12 +96,8 @@ export function OverlaySection({ settings }: { settings: AppSettings }): React.J
             className="h-4 w-4 rounded accent-orange-500"
           />
           <div>
-            <div className="text-sm font-medium text-white">
-              Zwift アプリ（ZwiftApp.exe）終了時にオーバーレイも自動的にオフにする
-            </div>
-            <div className="text-xs text-white/50">
-              ON にすると、ライドを終えて Zwift 本体を閉じた瞬間にオーバーレイと設定ウィンドウを自動的にオフ（非表示の待機状態）に切り替えます。
-            </div>
+            <div className="text-sm font-medium text-white">{t.autoCloseTitle}</div>
+            <div className="text-xs text-white/50">{t.autoCloseDesc}</div>
           </div>
         </label>
 
@@ -112,12 +110,8 @@ export function OverlaySection({ settings }: { settings: AppSettings }): React.J
               className="h-4 w-4 rounded accent-orange-500"
             />
             <div>
-              <div className="text-sm font-medium text-white">
-                設定ウィンドウを閉じたときにアプリ（Electron）自体も終了する
-              </div>
-              <div className="text-xs text-white/50">
-                ON にすると、設定ウィンドウの × ボタンで閉じたときにオーバーレイごとアプリを完全に終了します（OFF の場合はシステムトレイに常駐してオーバーレイを継続します）。
-              </div>
+              <div className="text-sm font-medium text-white">{t.quitOnCloseTitle}</div>
+              <div className="text-xs text-white/50">{t.quitOnCloseDesc}</div>
             </div>
           </label>
         </div>
@@ -131,12 +125,8 @@ export function OverlaySection({ settings }: { settings: AppSettings }): React.J
               className="h-4 w-4 rounded accent-orange-500"
             />
             <div>
-              <div className="text-sm font-medium text-white">
-                Windows ログオン時にバックグラウンド（システムトレイ）で自動待機する（PowerShell 起動不要）
-              </div>
-              <div className="text-xs text-white/50">
-                ON にすると Windows スタートアップとデスクトップにショートカットが作成され、普段は画面に何も出さずトレイで静かに待機し、Zwift を立ち上げた瞬間に「Zwift Overlay を起動しますか？」と確認ダイアログを表示します。
-              </div>
+              <div className="text-sm font-medium text-white">{t.runAtLoginTitle}</div>
+              <div className="text-xs text-white/50">{t.runAtLoginDesc}</div>
             </div>
           </label>
         </div>
@@ -304,49 +294,52 @@ export function DataSourceSection({
     })
   }
 
+  const s = getStrings(settings.overlay.language)
+  const td = s.dataSource
+
   const cells: [string, string][] = [
-    ['パワー', `${fmtInt(metrics?.power)} W`],
-    ['3秒平均', `${fmtInt(metrics?.power3s)} W`],
-    ['5秒ベスト', `${fmtInt(metrics?.power5s)} W`],
-    ['1分ベスト', `${fmtInt(metrics?.power1m)} W`],
-    ['5分ベスト', `${fmtInt(metrics?.power5m)} W`],
-    ['20分ベスト', `${fmtInt(metrics?.power20m)} W`],
-    ['NP', `${fmtInt(metrics?.normalizedPower)} W`],
-    ['W/kg', fmtFixed(metrics?.wkg, 2)],
-    ['心拍', `${fmtInt(metrics?.heartRate)} bpm`],
-    ['ケイデンス', `${fmtInt(metrics?.cadence)} rpm`],
-    ['ライド時間', fmtDuration(metrics?.rideElapsedMs ?? 0)]
+    [td.cells.power, `${fmtInt(metrics?.power)} W`],
+    [td.cells.power3s, `${fmtInt(metrics?.power3s)} W`],
+    [td.cells.power5s, `${fmtInt(metrics?.power5s)} W`],
+    [td.cells.power1m, `${fmtInt(metrics?.power1m)} W`],
+    [td.cells.power5m, `${fmtInt(metrics?.power5m)} W`],
+    [td.cells.power20m, `${fmtInt(metrics?.power20m)} W`],
+    [td.cells.np, `${fmtInt(metrics?.normalizedPower)} W`],
+    [td.cells.wkg, fmtFixed(metrics?.wkg, 2)],
+    [td.cells.hr, `${fmtInt(metrics?.heartRate)} bpm`],
+    [td.cells.cadence, `${fmtInt(metrics?.cadence)} rpm`],
+    [td.cells.rideTime, fmtDuration(metrics?.rideElapsedMs ?? 0)]
   ]
 
   return (
     <Section
-      title="データソース / ライド"
-      description="Zwift ライブ通信（Sauce 方式の Relay API / Protobuf 取得）でリアルタイムの走行データと周囲ライダー情報を取得します。"
+      title={td.title}
+      description={td.description}
       actions={
         <div className="flex shrink-0 gap-2">
-          <Button onClick={() => void api.markLap()}>ラップ</Button>
+          <Button onClick={() => void api.markLap()}>{td.lap}</Button>
           <Button variant="danger" onClick={() => void api.resetRide()}>
-            ライドをリセット
+            {td.resetRide}
           </Button>
         </div>
       }
     >
       <div className="mb-4 flex flex-wrap items-end gap-4">
         <label className="flex flex-col gap-1.5">
-          <span className="text-sm text-white/60">データ取得モード</span>
+          <span className="text-sm text-white/60">{td.modeLabel}</span>
           <select
             value="zwift-api"
             onChange={(e) => changeSource(e.target.value)}
             className="rounded-lg border border-white/15 bg-[#121826] px-3 py-2 text-sm text-white outline-none focus:border-orange-400"
           >
-            <option value="zwift-api">方式B-1: Zwift ライブ通信 (Relay API / Sauce方式・遅延ゼロ)</option>
+            <option value="zwift-api">{td.modeLive}</option>
           </select>
         </label>
 
         {true && (
           <>
             <label className="flex flex-col gap-1.5">
-              <span className="text-sm text-white/60">観戦用 Zwift メールアドレス</span>
+              <span className="text-sm text-white/60">{td.emailLabel}</span>
               <input
                 type="email"
                 placeholder="monitor@example.com"
@@ -358,7 +351,7 @@ export function DataSourceSection({
               />
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="text-sm text-white/60">パスワード</span>
+              <span className="text-sm text-white/60">{td.passwordLabel}</span>
               <input
                 type="password"
                 placeholder="••••••••"
@@ -371,7 +364,7 @@ export function DataSourceSection({
             </label>
             <label className="flex flex-col gap-1.5">
               <span className="text-sm text-white/60">
-                対象 Player ID（空欄で自動: {envInfo?.playerId ?? '未検出'}）
+                {td.playerIdLabelPrefix} {envInfo?.playerId ?? td.notDetected})
               </span>
               <input
                 type="number"
@@ -384,7 +377,7 @@ export function DataSourceSection({
               />
             </label>
             <Button variant="primary" onClick={commitApiConfig}>
-              接続する
+              {td.connectBtn}
             </Button>
           </>
         )}
@@ -454,13 +447,24 @@ export function DataSourceSection({
       {ds.id === 'zwift-api' && (
         <div className="mb-3 rounded-lg border border-white/10 bg-black/25 px-3.5 py-2.5 text-xs text-white/65">
           <div>
-            Sauce for Zwift と同じ方式です。観戦用（Monitor）のサブアカウント（課金不要の無料アカウントでOK。※メインと同じアカウントを使うと Zwift 側の同時ログイン制限で片方が切断されることがあるため別アカウント推奨）で Zwift 公式 Relay サーバーへ認証し、メインアカウント（自動検出 Player ID: <code className="text-emerald-300">{envInfo?.playerId ?? '未検出'}</code>）の <code className="text-sky-300">PlayerState</code> と周囲の <code className="text-sky-300">DropIn</code> ライダー情報をリアルタイム取得します。
+            {td.infoNotePrefix}
+            <code className="text-emerald-300">{envInfo?.playerId ?? td.notDetected}</code>
+            {td.infoNoteMiddle}
+            <code className="text-sky-300">PlayerState</code>
+            {td.infoNoteSuffix}
           </div>
         </div>
       )}
 
       <div className="mb-3 text-sm">
-        {metrics ? <StatusDot status={metrics.source.status} label={metrics.source.name} /> : '読み込み中…'}
+        {metrics ? (
+          <StatusDot
+            status={metrics.source.status}
+            label={getSourceDisplayName(metrics.source.id, metrics.source.name, settings.overlay.language)}
+          />
+        ) : (
+          s.loading
+        )}
         {metrics?.source.status.state === 'error' && (
           <span className="ml-2 text-xs text-red-300">({metrics.source.status.message})</span>
         )}
@@ -479,19 +483,19 @@ export function DataSourceSection({
       <div className="mt-4 rounded-xl border border-white/10 bg-black/35 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-white/80">デバッグログ</span>
+            <span className="text-xs font-semibold text-white/80">{td.debugLogs}</span>
             {logFilePath && <code className="text-[11px] text-white/45">{logFilePath}</code>}
           </div>
           <div className="flex gap-2">
-            <Button onClick={() => setShowLogs((v) => !v)}>{showLogs ? 'ログを隠す' : 'ログを表示'}</Button>
-            <Button onClick={() => void api.openDebugLogFile()}>ログフォルダを開く</Button>
+            <Button onClick={() => setShowLogs((v) => !v)}>{showLogs ? td.hideLogs : td.showLogs}</Button>
+            <Button onClick={() => void api.openDebugLogFile()}>{td.openLogFolder}</Button>
             <Button
               onClick={() => {
                 void api.clearDebugLogs()
                 setLogEntries([])
               }}
             >
-              クリア
+              {td.clearLogs}
             </Button>
           </div>
         </div>
@@ -499,7 +503,7 @@ export function DataSourceSection({
         {showLogs && (
           <div className="mt-2 max-h-40 overflow-y-auto rounded-lg bg-black/50 p-2 font-mono text-[11px] leading-relaxed">
             {logEntries.length === 0 ? (
-              <div className="text-white/35">ログはまだありません</div>
+              <div className="text-white/35">{td.noLogs}</div>
             ) : (
               logEntries.map((e, idx) => (
                 <div

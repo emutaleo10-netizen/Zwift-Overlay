@@ -2,7 +2,8 @@ import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { app, BrowserWindow, dialog, shell } from 'electron'
-import type { ZwiftLaunchBehavior } from '@shared/types/settings'
+import { getStrings } from '@shared/i18n'
+import type { AppLanguage, ZwiftLaunchBehavior } from '@shared/types/settings'
 import { debugLog } from './debugLogger'
 
 const STARTUP_LNK_NAME = 'Zwift Overlay.lnk'
@@ -91,6 +92,7 @@ export function checkZwiftRunning(): Promise<{ appRunning: boolean }> {
 }
 
 export interface ZwiftWatcherCallbacks {
+  getLanguage: () => AppLanguage
   getBehavior: () => ZwiftLaunchBehavior
   setBehavior: (b: ZwiftLaunchBehavior) => void
   getAutoCloseWithZwift: () => boolean
@@ -211,13 +213,13 @@ export class ZwiftProcessWatcher {
       })
       promptWin.setAlwaysOnTop(true, 'screen-saver')
 
+      const t = getStrings(this.cb.getLanguage()).watcher
       const res = await dialog.showMessageBox(promptWin, {
         type: 'question',
         title: 'Zwift Overlay',
-        message: 'Zwift の起動を検出しました。\nZwift Overlay を起動（表示）しますか？',
-        detail:
-          '「起動する」を選ぶとオーバーレイを表示して Zwift への接続を開始します。\n（Zwift 終了時にはオーバーレイも自動的にオフになります）',
-        buttons: ['起動する（はい）', '今回は起動しない（いいえ）', '今後は毎回自動で起動する'],
+        message: t.message,
+        detail: t.detail,
+        buttons: [t.btnLaunch, t.btnDecline, t.btnAlwaysAuto],
         defaultId: 0,
         cancelId: 1,
         noLink: true

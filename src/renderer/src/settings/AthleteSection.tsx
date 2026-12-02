@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { LIMITS } from '@shared/defaults'
+import { getStrings } from '@shared/i18n'
 import { POWER_ZONES } from '@shared/zones'
 import type { AthleteSettings } from '@shared/types/settings'
 import { useAppStore } from '@renderer/stores/appStore'
@@ -12,6 +13,7 @@ function NumberField({
   min,
   max,
   step,
+  rangeSep = '〜',
   onCommit
 }: {
   label: string
@@ -20,6 +22,7 @@ function NumberField({
   min: number
   max: number
   step: number
+  rangeSep?: string
   onCommit: (v: number) => void
 }): React.JSX.Element {
   const [text, setText] = useState(String(value))
@@ -55,7 +58,7 @@ function NumberField({
         <span className="text-white/50">{unit}</span>
       </div>
       <span className="text-xs text-white/35">
-        {min}〜{max} {unit}
+        {min}{rangeSep}{max} {unit}
       </span>
     </label>
   )
@@ -63,10 +66,12 @@ function NumberField({
 
 export function AthleteSection({ athlete }: { athlete: AthleteSettings }): React.JSX.Element {
   const updateSettings = useAppStore((s) => s.updateSettings)
+  const lang = useAppStore((s) => s.settings?.overlay.language)
+  const t = getStrings(lang).athlete
   const ftpWkg = athlete.weightKg > 0 ? athlete.ftp / athlete.weightKg : 0
 
   return (
-    <Section title="アスリート" description="W/kg とパワーゾーンの計算に使用します。入力欄からフォーカスを外すと保存されます。">
+    <Section title={t.title} description={t.description}>
       <div className="flex flex-wrap items-start gap-8">
         <NumberField
           label="FTP"
@@ -75,24 +80,27 @@ export function AthleteSection({ athlete }: { athlete: AthleteSettings }): React
           min={LIMITS.ftp[0]}
           max={LIMITS.ftp[1]}
           step={1}
+          rangeSep={t.rangeSep}
           onCommit={(ftp) => void updateSettings({ athlete: { ftp: Math.round(ftp) } })}
         />
         <NumberField
-          label="体重"
+          label={t.weight}
           unit="kg"
           value={athlete.weightKg}
           min={LIMITS.weightKg[0]}
           max={LIMITS.weightKg[1]}
           step={0.1}
+          rangeSep={t.rangeSep}
           onCommit={(weightKg) => void updateSettings({ athlete: { weightKg } })}
         />
         <NumberField
-          label="W' (無酸素仕事容量)"
+          label={t.wPrime}
           unit="J"
           value={athlete.wPrime ?? 20000}
           min={LIMITS.wPrime[0]}
           max={LIMITS.wPrime[1]}
           step={500}
+          rangeSep={t.rangeSep}
           onCommit={(wPrime) => void updateSettings({ athlete: { wPrime: Math.round(wPrime) } })}
         />
         <div className="flex flex-col gap-1.5">

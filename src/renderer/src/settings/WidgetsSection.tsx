@@ -1,4 +1,5 @@
-import { DEFAULT_WIDGETS, LIMITS, WIDGET_LABELS } from '@shared/defaults'
+import { DEFAULT_WIDGETS, LIMITS } from '@shared/defaults'
+import { getStrings } from '@shared/i18n'
 import type { WidgetConfig } from '@shared/types/settings'
 import { useAppStore } from '@renderer/stores/appStore'
 import { Button, Section, Toggle } from './ui'
@@ -92,6 +93,10 @@ export function WidgetsSection({ widgets }: { widgets: WidgetConfig[] }): React.
   const updateSettings = useAppStore((s) => s.updateSettings)
   const setWidgetsLocal = useAppStore((s) => s.setWidgetsLocal)
   const mapTrailMode = useAppStore((s) => s.settings?.overlay.mapTrailMode ?? 'full')
+  const lang = useAppStore((s) => s.settings?.overlay.language)
+  const s = getStrings(lang)
+  const t = s.widgets
+  const labels = s.widgetLabels
 
   const patchWidget = (id: string, patch: Partial<WidgetConfig>): void => {
     const next = widgets.map((w) => (w.id === id ? { ...w, ...patch } : w))
@@ -107,13 +112,13 @@ export function WidgetsSection({ widgets }: { widgets: WidgetConfig[] }): React.
 
   return (
     <Section
-      title="ウィジェット"
-      description="表示の ON/OFF、位置 (X/Y) とサイズ (W/H) の 1px 単位の微調整、背景の不透明度、文字サイズを設定します（編集モード中は矢印キーでも 1px 単位で移動できます）。"
+      title={t.title}
+      description={t.description}
       actions={
         <div className="flex shrink-0 gap-2">
-          <Button onClick={() => void window.overlayApi.setMode('edit')}>配置を編集</Button>
+          <Button onClick={() => void window.overlayApi.setMode('edit')}>{t.editLayout}</Button>
           <Button variant="danger" onClick={() => void window.overlayApi.resetLayout()}>
-            配置をリセット
+            {t.resetLayout}
           </Button>
         </div>
       }
@@ -127,13 +132,13 @@ export function WidgetsSection({ widgets }: { widgets: WidgetConfig[] }): React.
                 <Toggle
                   checked={w.visible}
                   onChange={(visible) => patchWidget(w.id, { visible })}
-                  label={WIDGET_LABELS[w.type]}
+                  label={labels[w.type]}
                 />
                 <span className={`w-44 shrink-0 text-sm font-medium ${w.visible ? 'text-white' : 'text-white/40'}`}>
-                  {WIDGET_LABELS[w.type]}
+                  {labels[w.type]}
                 </span>
                 <Slider
-                  label="背景の不透明度"
+                  label={t.bgOpacity}
                   value={w.bgOpacity}
                   min={LIMITS.bgOpacity[0]}
                   max={LIMITS.bgOpacity[1]}
@@ -142,7 +147,7 @@ export function WidgetsSection({ widgets }: { widgets: WidgetConfig[] }): React.
                   onChange={(bgOpacity) => patchWidget(w.id, { bgOpacity })}
                 />
                 <Slider
-                  label="文字サイズ"
+                  label={t.fontScale}
                   value={w.fontScale}
                   min={LIMITS.fontScale[0]}
                   max={LIMITS.fontScale[1]}
@@ -165,13 +170,13 @@ export function WidgetsSection({ widgets }: { widgets: WidgetConfig[] }): React.
                     })
                   }
                 >
-                  既定値
+                  {t.defaultBtn}
                 </button>
               </div>
 
               {/* 位置 (X, Y) とサイズ (W, H) の 1px 微調整行 */}
               <div className="flex flex-wrap items-center gap-4 pl-12">
-                <span className="text-xs text-white/40">位置・サイズ微調整 (px):</span>
+                <span className="text-xs text-white/40">{t.posSizeLabel}</span>
                 <PixelField label="X" value={w.x} min={0} max={7680} onChange={(x) => patchWidget(w.id, { x })} />
                 <PixelField label="Y" value={w.y} min={0} max={4320} onChange={(y) => patchWidget(w.id, { y })} />
                 <PixelField
@@ -192,7 +197,7 @@ export function WidgetsSection({ widgets }: { widgets: WidgetConfig[] }): React.
 
               {w.type === 'map' && (
                 <div className="flex flex-wrap items-center gap-3 pl-12">
-                  <span className="text-xs text-white/40">走行軌跡表示:</span>
+                  <span className="text-xs text-white/40">{t.mapTrailLabel}</span>
                   <select
                     value={mapTrailMode}
                     onChange={(e) =>
@@ -202,10 +207,10 @@ export function WidgetsSection({ widgets }: { widgets: WidgetConfig[] }): React.
                     }
                     className="rounded-md border border-white/15 bg-[#121826] px-2.5 py-1 text-xs text-white outline-none focus:border-orange-400"
                   >
-                    <option value="full">ライド全体を表示</option>
-                    <option value="5m">直近 5 分のみ表示</option>
-                    <option value="3m">直近 3 分のみ表示</option>
-                    <option value="off">軌跡を表示しない</option>
+                    <option value="full">{t.trailFull}</option>
+                    <option value="5m">{t.trail5m}</option>
+                    <option value="3m">{t.trail3m}</option>
+                    <option value="off">{t.trailOff}</option>
                   </select>
                 </div>
               )}
@@ -214,10 +219,10 @@ export function WidgetsSection({ widgets }: { widgets: WidgetConfig[] }): React.
         })}
       </div>
       <div className="mt-3 flex gap-2 border-t border-white/5 pt-3">
-        <span className="self-center text-xs text-white/40">一括設定:</span>
-        <Button onClick={() => applyToAll({ visible: true })}>すべて表示</Button>
-        <Button onClick={() => applyToAll({ bgOpacity: 0 })}>背景を透明に</Button>
-        <Button onClick={() => applyToAll({ bgOpacity: 0.55 })}>背景を標準に</Button>
+        <span className="self-center text-xs text-white/40">{t.bulkLabel}</span>
+        <Button onClick={() => applyToAll({ visible: true })}>{t.showAll}</Button>
+        <Button onClick={() => applyToAll({ bgOpacity: 0 })}>{t.transparentBg}</Button>
+        <Button onClick={() => applyToAll({ bgOpacity: 0.55 })}>{t.defaultBg}</Button>
       </div>
     </Section>
   )

@@ -69,6 +69,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   athlete: { ftp: 200, weightKg: 60, wPrime: 20000 },
   dataSource: { id: 'zwift-api', options: { username: '', password: '', playerId: 0, pollMs: 1500 } },
   overlay: {
+    language: 'ja',
     displayId: null,
     gridSize: 10,
     layoutBase: { ...DEFAULT_LAYOUT_BASE },

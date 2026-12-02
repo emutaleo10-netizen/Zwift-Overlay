@@ -52,8 +52,11 @@ export interface DataSourceSettings {
 
 export type ZwiftLaunchBehavior = 'ask' | 'auto' | 'always'
 export type MapTrailMode = 'full' | '5m' | '3m' | 'off'
+export type AppLanguage = 'ja' | 'en'
 
 export interface OverlaySettings {
+  /** UI の表示言語 ('ja' | 'en') */
+  language?: AppLanguage
   /** null の場合はプライマリディスプレイ */
   displayId: number | null
   gridSize: number

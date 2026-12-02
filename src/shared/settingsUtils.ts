@@ -62,6 +62,8 @@ export function normalizeSettings(raw: unknown): AppSettings {
       options: isObj(ds.options) ? ds.options : { ...d.dataSource.options }
     },
     overlay: {
+      language:
+        overlay.language === 'en' || overlay.language === 'ja' ? overlay.language : (d.overlay.language ?? 'ja'),
       displayId: typeof overlay.displayId === 'number' ? overlay.displayId : null,
       gridSize: Math.round(num(overlay.gridSize, d.overlay.gridSize, ...LIMITS.gridSize)),
       layoutBase: {

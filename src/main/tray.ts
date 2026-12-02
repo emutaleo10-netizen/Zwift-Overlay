@@ -1,5 +1,6 @@
 import { Menu, nativeImage, Tray, type NativeImage } from 'electron'
-import type { OverlayMode } from '@shared/types/settings'
+import { getStrings } from '@shared/i18n'
+import type { AppLanguage, OverlayMode } from '@shared/types/settings'
 
 /** 外部アセット不要のアプリアイコン（オレンジの円に白い稲妻風マーク）を描画する */
 export function createAppIcon(size = 32): NativeImage {
@@ -35,6 +36,7 @@ export function createAppIcon(size = 32): NativeImage {
 }
 
 export interface TrayHandlers {
+  getLanguage: () => AppLanguage
   toggleOverlayVisible: () => void
   isOverlayVisible: () => boolean
   toggleMode: () => void
@@ -53,7 +55,6 @@ export class AppTray {
     private readonly handlers: TrayHandlers
   ) {
     this.tray = new Tray(icon)
-    this.tray.setToolTip('Zwift Overlay (バックグラウンド待機中 / クリックで設定)')
     this.tray.on('click', () => handlers.openSettings())
     this.refresh('locked')
   }
@@ -62,24 +63,26 @@ export class AppTray {
     this.currentMode = mode
     const h = this.handlers
     const visible = h.isOverlayVisible()
+    const t = getStrings(h.getLanguage()).tray
+    this.tray.setToolTip(t.tooltip)
     this.tray.setContextMenu(
       Menu.buildFromTemplate([
         {
-          label: visible ? 'オーバーレイを隠す（待機状態にする）' : 'オーバーレイを表示する',
+          label: visible ? t.hideOverlay : t.showOverlay,
           click: h.toggleOverlayVisible
         },
         { type: 'separator' },
         {
-          label: mode === 'locked' ? '編集モードにする' : 'ロックする（クリックスルー）',
+          label: mode === 'locked' ? t.enterEditMode : t.lockOverlay,
           enabled: visible,
           click: h.toggleMode
         },
-        { label: 'ラップ', enabled: visible, click: h.markLap },
-        { label: 'ライドをリセット', enabled: visible, click: h.resetRide },
+        { label: t.markLap, enabled: visible, click: h.markLap },
+        { label: t.resetRide, enabled: visible, click: h.resetRide },
         { type: 'separator' },
-        { label: '設定を開く', click: h.openSettings },
+        { label: t.openSettings, click: h.openSettings },
         { type: 'separator' },
-        { label: '終了', click: h.quit }
+        { label: t.quit, click: h.quit }
       ])
     )
   }

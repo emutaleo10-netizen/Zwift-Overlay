@@ -1,5 +1,6 @@
 import { app, BrowserWindow, screen } from 'electron'
 import { DEFAULT_LAYOUT_BASE, DEFAULT_WIDGETS } from '@shared/defaults'
+import { getStrings } from '@shared/i18n'
 import { rescaleWidgets } from '@shared/settingsUtils'
 import { IPC } from '@shared/types/ipc'
 import type { AppSettings, SettingsPatch } from '@shared/types/settings'
@@ -59,7 +60,7 @@ async function main(): Promise<void> {
       settingsWin.focus()
       return
     }
-    settingsWin = createSettingsWindow(icon)
+    settingsWin = createSettingsWindow(icon, settings.get().overlay.language ?? 'ja')
     settingsWin.on('closed', () => {
       settingsWin = null
       shortcuts.setSuspended(false)
@@ -104,6 +105,7 @@ async function main(): Promise<void> {
   }
 
   const tray = new AppTray(icon, {
+    getLanguage: () => settings.get().overlay.language ?? 'ja',
     toggleOverlayVisible: () => {
       if (overlayVisible) hideOverlay()
       else showOverlay()
@@ -180,6 +182,7 @@ async function main(): Promise<void> {
   }
 
   const zwiftWatcher = new ZwiftProcessWatcher({
+    getLanguage: () => settings.get().overlay.language ?? 'ja',
     getBehavior: () => settings.get().overlay.launchBehavior ?? 'ask',
     setBehavior: (launchBehavior) => settings.update({ overlay: { launchBehavior } }),
     getAutoCloseWithZwift: () => settings.get().overlay.autoCloseWithZwift ?? true,
@@ -206,6 +209,12 @@ async function main(): Promise<void> {
     }
     if (next.overlay.launchBehavior !== prev.overlay.launchBehavior) {
       zwiftWatcher.onBehaviorChanged(next.overlay.launchBehavior ?? 'ask')
+    }
+    if (next.overlay.language !== prev.overlay.language) {
+      tray.refresh()
+      if (settingsWin && !settingsWin.isDestroyed()) {
+        settingsWin.setTitle(getStrings(next.overlay.language).settingsWindowTitle)
+      }
     }
   })
 

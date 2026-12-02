@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { getStrings } from '@shared/i18n'
 import { WORLD_MARKERS, WORLD_ROUTE } from '@shared/worldRoute'
 import { ZWIFT_WORLD_ROAD_PATHS } from '@shared/zwiftRoads'
 import {
@@ -66,6 +67,7 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
   const world = metrics?.world
   const mode = useAppStore((s) => s.mode)
   const isEditMode = mode === 'edit'
+  const tMap = getStrings(settings.overlay.language).map
   const [followSelf, setFollowSelf] = useState(true)
   const [rotateHeading, setRotateHeading] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(1)
@@ -767,7 +769,7 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
       <div className="no-widget-drag absolute top-2.5 left-2.5 flex flex-col gap-1.5">
         <button
           type="button"
-          title="進行方向回転 (ヘディングアップ) 切替"
+          title={tMap.toggleHeading}
           onClick={(e) => {
             e.stopPropagation()
             setRotateHeading((v) => !v)
@@ -786,7 +788,7 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
 
         <button
           type="button"
-          title={isPanned ? '自車位置にセンター復帰' : '自車ズーム追従 / ワールド全体俯瞰切替'}
+          title={isPanned ? tMap.recenter : tMap.toggleFollow}
           onClick={(e) => {
             e.stopPropagation()
             handleCenterToggle()
@@ -810,7 +812,7 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
         <div className="flex flex-col overflow-hidden rounded-lg border border-white/30 bg-black/60 text-white shadow-md backdrop-blur-sm">
           <button
             type="button"
-            title="ズームイン"
+            title={tMap.zoomIn}
             onClick={(e) => {
               e.stopPropagation()
               setFollowSelf(true)
@@ -822,7 +824,7 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
           </button>
           <button
             type="button"
-            title="ズームアウト"
+            title={tMap.zoomOut}
             onClick={(e) => {
               e.stopPropagation()
               setFollowSelf(true)

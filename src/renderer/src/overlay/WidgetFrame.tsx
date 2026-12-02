@@ -1,7 +1,9 @@
 import { Rnd } from 'react-rnd'
 import type { ReactNode } from 'react'
-import { LIMITS, WIDGET_LABELS } from '@shared/defaults'
+import { LIMITS } from '@shared/defaults'
+import { getStrings } from '@shared/i18n'
 import type { WidgetConfig } from '@shared/types/settings'
+import { useAppStore } from '@renderer/stores/appStore'
 
 interface Props {
   config: WidgetConfig
@@ -18,6 +20,8 @@ const snap = (v: number, g: number): number => Math.max(0, Math.round(v / g) * g
 /** react-rnd のラッパー。編集モードのときだけドラッグ・リサイズ可能 */
 export function WidgetFrame({ config, editing, selected, onSelect, gridSize, onCommit, children }: Props): React.JSX.Element {
   const g = Math.max(1, gridSize)
+  const lang = useAppStore((s) => s.settings?.overlay.language)
+  const labels = getStrings(lang).widgetLabels
   return (
     <Rnd
       size={{ width: config.width, height: config.height }}
@@ -67,7 +71,7 @@ export function WidgetFrame({ config, editing, selected, onSelect, gridSize, onC
               selected ? 'bg-amber-500/95' : 'bg-sky-500/90'
             }`}
           >
-            {WIDGET_LABELS[config.type]} · X:{config.x} Y:{config.y} · {config.width}×{config.height}
+            {labels[config.type]} · X:{config.x} Y:{config.y} · {config.width}×{config.height}
           </div>
           <div className="pointer-events-none absolute right-0.5 bottom-0.5 h-3 w-3 border-r-2 border-b-2 border-sky-300" />
         </>

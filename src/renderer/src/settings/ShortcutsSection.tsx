@@ -1,14 +1,11 @@
 import { useEffect, useState } from 'react'
+import { getStrings } from '@shared/i18n'
 import type { ShortcutStatus } from '@shared/types/ipc'
-import type { ShortcutAction, ShortcutSettings } from '@shared/types/settings'
+import type { AppLanguage, ShortcutAction, ShortcutSettings } from '@shared/types/settings'
 import { useAppStore } from '@renderer/stores/appStore'
 import { Section } from './ui'
 
-const LABELS: Record<ShortcutAction, string> = {
-  toggleMode: 'ロック / 編集モードの切替',
-  markLap: 'ラップを切る',
-  openSettings: '設定画面を開く'
-}
+const ACTIONS: readonly ShortcutAction[] = ['toggleMode', 'markLap', 'openSettings']
 
 const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta', 'AltGraph'])
 
@@ -53,17 +50,21 @@ function keyFromCode(code: string): string | null {
   return map[code] ?? null
 }
 
-export function acceleratorFromEvent(e: KeyboardEvent): { accelerator?: string; error?: string } {
+export function acceleratorFromEvent(
+  e: KeyboardEvent,
+  lang?: AppLanguage
+): { accelerator?: string; error?: string } {
+  const t = getStrings(lang).shortcuts
   if (MODIFIER_KEYS.has(e.key)) return {}
   const key = keyFromCode(e.code)
-  if (!key) return { error: 'このキーは使用できません' }
+  if (!key) return { error: t.errUnsupported }
   const mods: string[] = []
   if (e.ctrlKey) mods.push('Ctrl')
   if (e.altKey) mods.push('Alt')
   if (e.shiftKey) mods.push('Shift')
   if (e.metaKey) mods.push('Super')
   const isFn = /^F\d+$/.test(key)
-  if (mods.length === 0 && !isFn) return { error: 'Ctrl / Alt / Shift のいずれかと組み合わせてください' }
+  if (mods.length === 0 && !isFn) return { error: t.errNeedModifier }
   return { accelerator: [...mods, key].join('+') }
 }
 
@@ -77,6 +78,8 @@ function Recorder({
   status: ShortcutStatus | null
 }): React.JSX.Element {
   const updateSettings = useAppStore((s) => s.updateSettings)
+  const lang = useAppStore((s) => s.settings?.overlay.language)
+  const t = getStrings(lang).shortcuts
   const [recording, setRecording] = useState(false)
   const [hint, setHint] = useState<string | null>(null)
 
@@ -90,7 +93,7 @@ function Recorder({
         setRecording(false)
         return
       }
-      const r = acceleratorFromEvent(e)
+      const r = acceleratorFromEvent(e, lang)
       if (r.error) setHint(r.error)
       if (r.accelerator) {
         setRecording(false)
@@ -103,14 +106,14 @@ function Recorder({
       window.removeEventListener('keydown', onKey, true)
       void window.overlayApi.setShortcutsSuspended(false)
     }
-  }, [recording, action, updateSettings])
+  }, [recording, action, lang, updateSettings])
 
   const st = status?.[action]
   const failed = st && !st.registered && st.accelerator === value && !recording
 
   return (
     <div className="flex items-center gap-4 py-3">
-      <span className="w-56 shrink-0 text-sm text-white">{LABELS[action]}</span>
+      <span className="w-56 shrink-0 text-sm text-white">{t.labels[action]}</span>
       <button
         type="button"
         onClick={() => {
@@ -123,12 +126,12 @@ function Recorder({
             : 'border-white/15 bg-black/30 text-white hover:border-white/30'
         }`}
       >
-        {recording ? 'キーを押してください…（Esc で取消）' : value || '未設定'}
+        {recording ? t.recordingHint : value || t.notSet}
       </button>
       <span className="text-xs">
         {recording && hint && <span className="text-yellow-300">{hint}</span>}
         {failed && <span className="text-red-300">{st?.error}</span>}
-        {st?.registered && st.accelerator === value && !recording && <span className="text-emerald-300">登録済み</span>}
+        {st?.registered && st.accelerator === value && !recording && <span className="text-emerald-300">{t.registered}</span>}
       </span>
     </div>
   )
@@ -141,13 +144,12 @@ export function ShortcutsSection({
   shortcuts: ShortcutSettings
   status: ShortcutStatus | null
 }): React.JSX.Element {
+  const lang = useAppStore((s) => s.settings?.overlay.language)
+  const t = getStrings(lang).shortcuts
   return (
-    <Section
-      title="グローバルショートカット"
-      description="Zwift の操作中でも有効です。ボタンをクリックしてから新しいキーの組み合わせを押してください。"
-    >
+    <Section title={t.title} description={t.description}>
       <div className="divide-y divide-white/5">
-        {(Object.keys(LABELS) as ShortcutAction[]).map((a) => (
+        {ACTIONS.map((a) => (
           <Recorder key={a} action={a} value={shortcuts[a]} status={status} />
         ))}
       </div>
