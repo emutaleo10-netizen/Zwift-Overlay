@@ -13,23 +13,27 @@ Built with Electron, TypeScript, React, and Tailwind CSS, it displays Best Effor
 
 - Built-in Language Switcher (English / Japanese)
   - Switch between English and Japanese instantly from the top-right toggle in Settings (updates Settings, Edit Mode, system tray, and launch dialogs without restarting).
-- Ride Best Effort Power, Normalized Power & Compact Ride Stats
-  - Live ride Best Effort power for 5s, 1m, 5m, 20m, and 60m intervals plus full-ride Normalized Power (NP) and Average W/kg
-  - Available both as individual widgets and as a compact Zwift-style "Ride Stats" summary widget (including NP, which Zwift's built-in Ride Stats does not show)
+- Custom Workout Timeline & Power/HR Graph
+  - Automatically detects active custom workouts (`.zwo`) from Zwift's `Log.txt` and overlays zone-colored target blocks, FTP line, live progress bar, and real-time Power & Heart Rate curves
+  - Automatically appears only while a custom workout is running and hides when the workout completes or is abandoned
+  - Tip: To visualize an official Zwift workout, duplicate it once inside Zwift as a custom workout so it is saved as a local `.zwo` file
+- Ride Best Effort Power, Normalized Power, TSS & Compact Ride Stats
+  - Live ride Best Effort power for 5s, 1m, 5m, 20m, and 60m intervals plus full-ride Normalized Power (NP), TSS, Avg Power, and Average W/kg
+  - Pick any combination of 21 metrics to display in a single compact summary widget, and freely customize displayed labels per widget or per item
 - W'bal Tachometer (Enabled by default)
   - Real-time anaerobic work capacity (W'bal) gauge using the Skiba differential model (Green > 50%, Yellow 20–50%, Red <= 20%)
 - Group Gaps — Mind the Gap (Enabled by default)
   - Vertical timeline showing time gaps, pack size, average power, and speed of riders/groups ahead and behind you
 - Interactive Map & Full-Course Elevation Profile (Enabled by default)
   - High-resolution maps for all 13 Zwift worlds and full-course elevation profiles for 386 routes
-  - Shows route name with remaining distance to finish, Zwift-style color-coded grade indicator, and an optional full-course elevation profile (toggleable on/off)
+  - Shows route name with remaining distance to finish, road-sign style grade pictogram, mountain elevation icon, and an optional full-course elevation profile (toggleable on/off, with hover tooltips for elevation and distance)
   - Automatic off-route detection triggers only after manual U-turns or branch turns (plus a manual route reload button), preventing false switches during lead-ins
   - Configurable ride trail display (Full Ride / Last 5 Minutes / Last 3 Minutes / Hidden)
   - Pan by dragging, scroll/button zoom, follow-rider toggle, and heading-up rotation
 - Optional Basic Metric Widgets (Disabled by default)
   - Instant Power, 3s Avg Power, W/kg, Heart Rate, Cadence, Power Zone Bar, and Lap/Interval widgets can be enabled anytime in Settings
 - Flexible Layout, Custom Fonts & Multi-Display Support
-  - Choose from 5 HUD font presets in Settings (Default / Modern Sans / Sport Bold / Monospace / Classic Serif)
+  - Uses a Zwift-style DIN sport font (`Bahnschrift`) by default, with 5 HUD font presets selectable in Settings
   - Toggle widgets, adjust background opacity and font scale, drag & resize in Edit Mode
   - Fine-tune position (X/Y) and size (W/H) in 1px steps using arrow keys or Settings fields
   - Automatically handles mixed-resolution / mixed-DPI multi-monitor setups
@@ -92,9 +96,11 @@ Right-click the Zwift Overlay icon in the Windows system tray and choose Open Se
 In the Athlete section, enter your FTP (W), Weight (kg), and W' anaerobic capacity (J, default 20,000 J).
 
 ### 4. Customize Widgets & Layout
-1. Toggle any widget on/off in the Widgets section.
-2. Under Interactive Map, choose your preferred Map Trail mode (Full Ride / Last 5 Minutes / Last 3 Minutes / Hidden).
-3. Click Edit Layout (or press `Ctrl+Alt+E`) to drag and resize widgets directly on screen.
+1. Toggle any widget on/off in the Widgets section and optionally enter custom display labels.
+2. Under Ride Stats, toggle any combination of 21 metrics (including NP & TSS) and customize individual row labels.
+3. Enable Workout & Power/HR Graph to automatically overlay custom workout (`.zwo`) target blocks with your live Power & Heart Rate during workouts (automatically hidden during free rides; visible in Edit Mode for positioning).
+4. Under Interactive Map, choose your preferred Map Trail mode (Full Ride / Last 5 Minutes / Last 3 Minutes / Hidden) and toggle the bottom Elevation Profile on/off.
+5. Click Edit Layout (or press `Ctrl+Alt+E`) to drag and resize widgets directly on screen.
    - Use Arrow keys for 1px position nudges (`Shift` + Arrow for 10px, `Alt` + Arrow for 1px resize).
    - Press `Esc` or `Ctrl+Alt+E` to return to Locked (click-through) mode.
 
