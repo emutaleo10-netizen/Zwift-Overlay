@@ -1,4 +1,4 @@
-import { WidgetShell, type WidgetProps } from './WidgetShell'
+import { scaledFont, WidgetShell, type WidgetProps } from './WidgetShell'
 
 const CX = 100
 const CY = 94
@@ -72,16 +72,20 @@ export function WBalWidget({ config, metrics, settings }: WidgetProps): React.JS
   }
 
   return (
-    <WidgetShell config={config} accent={color}>
+    <WidgetShell config={config}>
       <div className="hud-text flex h-full w-full flex-col justify-between px-3.5 py-2.5 select-none">
-        {/* ヘッダー */}
+        {/* ヘッダー（config.fontScale に連動して拡大・縮小） */}
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[0.72em] font-semibold tracking-wider text-white/65 uppercase">
-            W&apos;bal Gauge
+          <span
+            className="truncate font-semibold tracking-wider text-white/85"
+            style={{ fontSize: scaledFont(config, 10.5, 13) }}
+          >
+            {config.customLabel?.trim() || "W'bal Gauge"}
           </span>
           <span
-            className="rounded-full px-2 py-0.5 text-[0.62em] font-bold tracking-wider uppercase"
+            className="shrink-0 rounded-full px-2 py-0.5 font-bold tracking-wider uppercase"
             style={{
+              fontSize: scaledFont(config, 7, 9),
               backgroundColor: isDepleting
                 ? 'rgba(239, 68, 68, 0.25)'
                 : isRecovering

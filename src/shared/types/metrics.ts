@@ -82,6 +82,28 @@ export interface WorldState {
   worldName?: string
 }
 
+export interface WorkoutBlock {
+  startSec: number
+  durationSec: number
+  powerStartRatio: number
+  powerEndRatio: number
+  type: 'warmup' | 'steady' | 'interval_on' | 'interval_off' | 'cooldown' | 'freeride'
+}
+
+export interface ActiveWorkoutState {
+  name: string
+  totalDurationSec: number
+  elapsedSec: number
+  blocks: WorkoutBlock[]
+  completed: boolean
+}
+
+export interface PowerHrHistoryPoint {
+  elapsedSec: number
+  power: number
+  heartRate?: number
+}
+
 /**
  * データソースが送る生サンプル。
  * 取得できない値は undefined のままにする（0 と「不明」を区別するため）。
@@ -101,6 +123,8 @@ export interface RawSample {
   distance?: number
   /** ワールド座標・集団・勾配情報 */
   world?: WorldState
+  /** 実行中のワークアウト情報（Log.txt + .zwo 自動検出） */
+  workout?: ActiveWorkoutState | null
 }
 
 export type SourceStatus =
@@ -146,7 +170,11 @@ export interface MetricsSnapshot {
   power1m: number | null
   power5m: number | null
   power20m: number | null
+  power60m: number | null
+  avgPower: number | null
   normalizedPower: number | null
+  tss: number | null
+  avgWkg: number | null
   wkg: number | null
   heartRate: number | null
   cadence: number | null
@@ -157,5 +185,7 @@ export interface MetricsSnapshot {
   currentLap: LapState
   previousLap: LapState | null
   world: WorldState | null
+  workout?: ActiveWorkoutState | null
+  powerHrHistory?: PowerHrHistoryPoint[]
   source: { id: string; name: string; status: SourceStatus }
 }

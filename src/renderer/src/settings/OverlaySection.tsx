@@ -79,6 +79,25 @@ export function OverlaySection({ settings }: { settings: AppSettings }): React.J
           </select>
         </label>
 
+        <label className="flex flex-col gap-1.5">
+          <span className="text-sm text-white/60">{t.fontFamily}</span>
+          <select
+            value={settings.overlay.fontFamily ?? 'default'}
+            onChange={(e) =>
+              void updateSettings({
+                overlay: { fontFamily: e.target.value as 'default' | 'helvetica' | 'sans' | 'mono' | 'serif' }
+              })
+            }
+            className="rounded-lg border border-white/15 bg-[#121826] px-3 py-2 text-sm text-white outline-none focus:border-orange-400"
+          >
+            <option value="default">{t.fontDefault}</option>
+            <option value="helvetica">{t.fontHelvetica}</option>
+            <option value="sans">{t.fontSans}</option>
+            <option value="mono">{t.fontMono}</option>
+            <option value="serif">{t.fontSerif}</option>
+          </select>
+        </label>
+
         <span className="pb-2 text-sm text-white/50">
           {t.currentStatus}{' '}
           <span className={mode === 'edit' ? 'text-sky-300' : 'text-emerald-300'}>

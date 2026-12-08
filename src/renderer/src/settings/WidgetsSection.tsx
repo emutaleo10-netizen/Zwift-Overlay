@@ -1,8 +1,48 @@
-import { DEFAULT_WIDGETS, LIMITS } from '@shared/defaults'
+import { ALL_RIDE_STAT_KEYS, DEFAULT_RIDE_STATS_ITEMS, DEFAULT_WIDGETS, LIMITS } from '@shared/defaults'
 import { getStrings } from '@shared/i18n'
-import type { WidgetConfig } from '@shared/types/settings'
+import type { RideStatKey, WidgetConfig, WidgetType } from '@shared/types/settings'
 import { useAppStore } from '@renderer/stores/appStore'
 import { Button, Section, Toggle } from './ui'
+
+const LABEL_CUSTOMIZABLE_TYPES = new Set<WidgetType>([
+  'power',
+  'power3s',
+  'power5s',
+  'power1m',
+  'power5m',
+  'power20m',
+  'normalizedPower',
+  'rideStats',
+  'wkg',
+  'heartRate',
+  'cadence',
+  'wbal',
+  'workoutGraph'
+])
+
+const RIDE_STAT_LABELS: Record<RideStatKey, string> = {
+  power5s: '5s Best',
+  power1m: '1m Best',
+  power5m: '5m Best',
+  power20m: '20m Best',
+  power60m: '60m Best',
+  avgPower: 'Avg Power',
+  np: 'NP',
+  tss: 'TSS',
+  avgWkg: 'Avg W/kg',
+  power: 'Power',
+  power3s: '3s Power',
+  wkg: 'W/kg',
+  heartRate: 'Heart Rate',
+  cadence: 'Cadence',
+  speed: 'Speed',
+  wbal: "W'bal",
+  grade: 'Grade',
+  altitude: 'Altitude',
+  rideTime: 'Ride Time',
+  lapTime: 'Lap Time',
+  lapAvgPower: 'Lap Avg'
+}
 
 function Slider({
   label,
@@ -93,10 +133,25 @@ export function WidgetsSection({ widgets }: { widgets: WidgetConfig[] }): React.
   const updateSettings = useAppStore((s) => s.updateSettings)
   const setWidgetsLocal = useAppStore((s) => s.setWidgetsLocal)
   const mapTrailMode = useAppStore((s) => s.settings?.overlay.mapTrailMode ?? 'full')
+  const showElevationProfile = useAppStore((s) => s.settings?.overlay.showElevationProfile ?? true)
+  const rideStatsItems = useAppStore((s) => s.settings?.overlay.rideStatsItems ?? [...DEFAULT_RIDE_STATS_ITEMS])
+  const rideStatsLabels = useAppStore((s) => s.settings?.overlay.rideStatsLabels ?? {})
   const lang = useAppStore((s) => s.settings?.overlay.language)
   const s = getStrings(lang)
   const t = s.widgets
   const labels = s.widgetLabels
+
+  const toggleRideStatItem = (key: RideStatKey): void => {
+    const exists = rideStatsItems.includes(key)
+    const next = exists ? rideStatsItems.filter((k) => k !== key) : [...rideStatsItems, key]
+    if (next.length === 0) return
+    void updateSettings({ overlay: { rideStatsItems: next } })
+  }
+
+  const updateRideStatLabel = (key: RideStatKey, val: string): void => {
+    const next = { ...rideStatsLabels, [key]: val }
+    void updateSettings({ overlay: { rideStatsLabels: next } })
+  }
 
   const patchWidget = (id: string, patch: Partial<WidgetConfig>): void => {
     const next = widgets.map((w) => (w.id === id ? { ...w, ...patch } : w))
@@ -166,7 +221,8 @@ export function WidgetsSection({ widgets }: { widgets: WidgetConfig[] }): React.
                       width: def.width,
                       height: def.height,
                       bgOpacity: def.bgOpacity,
-                      fontScale: def.fontScale
+                      fontScale: def.fontScale,
+                      customLabel: undefined
                     })
                   }
                 >
@@ -195,23 +251,92 @@ export function WidgetsSection({ widgets }: { widgets: WidgetConfig[] }): React.
                 />
               </div>
 
+              {/* カスタム表示ラベル入力欄 */}
+              {LABEL_CUSTOMIZABLE_TYPES.has(w.type) && (
+                <div className="flex flex-wrap items-center gap-2.5 pl-12">
+                  <span className="text-xs text-white/40">{t.customLabelLabel}</span>
+                  <input
+                    type="text"
+                    maxLength={40}
+                    placeholder={t.customLabelPlaceholder}
+                    value={w.customLabel ?? ''}
+                    onChange={(e) => patchWidget(w.id, { customLabel: e.target.value })}
+                    className="w-48 rounded-md border border-white/15 bg-black/35 px-2.5 py-1 text-xs text-white outline-none focus:border-orange-400"
+                  />
+                </div>
+              )}
+
+              {/* Ride Stats まとめ表示の項目選択 + 選択中項目の表記名カスタム */}
+              {w.type === 'rideStats' && (
+                <div className="flex flex-col gap-2 pl-12">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-white/40">{t.rideStatsItemsLabel}</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {ALL_RIDE_STAT_KEYS.map((key) => {
+                        const active = rideStatsItems.includes(key)
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => toggleRideStatItem(key)}
+                            className={`cursor-pointer rounded-md border px-2 py-0.5 text-xs font-medium transition-colors ${
+                              active
+                                ? 'border-orange-400 bg-orange-500/25 text-orange-200'
+                                : 'border-white/15 bg-black/30 text-white/50 hover:border-white/30 hover:text-white/80'
+                            }`}
+                          >
+                            {RIDE_STAT_LABELS[key]}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 pt-1">
+                    {rideStatsItems.map((key) => (
+                      <label key={key} className="flex items-center gap-1.5 text-xs">
+                        <span className="w-20 shrink-0 truncate text-white/45">{RIDE_STAT_LABELS[key]}:</span>
+                        <input
+                          type="text"
+                          maxLength={32}
+                          placeholder={RIDE_STAT_LABELS[key]}
+                          value={rideStatsLabels[key] ?? ''}
+                          onChange={(e) => updateRideStatLabel(key, e.target.value)}
+                          className="min-w-0 flex-1 rounded border border-white/15 bg-black/35 px-2 py-0.5 text-xs text-white outline-none focus:border-orange-400"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {w.type === 'map' && (
-                <div className="flex flex-wrap items-center gap-3 pl-12">
-                  <span className="text-xs text-white/40">{t.mapTrailLabel}</span>
-                  <select
-                    value={mapTrailMode}
-                    onChange={(e) =>
-                      void updateSettings({
-                        overlay: { mapTrailMode: e.target.value as 'full' | '5m' | '3m' | 'off' }
-                      })
-                    }
-                    className="rounded-md border border-white/15 bg-[#121826] px-2.5 py-1 text-xs text-white outline-none focus:border-orange-400"
-                  >
-                    <option value="full">{t.trailFull}</option>
-                    <option value="5m">{t.trail5m}</option>
-                    <option value="3m">{t.trail3m}</option>
-                    <option value="off">{t.trailOff}</option>
-                  </select>
+                <div className="flex flex-wrap items-center gap-5 pl-12">
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-xs text-white/40">{t.mapTrailLabel}</span>
+                    <select
+                      value={mapTrailMode}
+                      onChange={(e) =>
+                        void updateSettings({
+                          overlay: { mapTrailMode: e.target.value as 'full' | '5m' | '3m' | 'off' }
+                        })
+                      }
+                      className="rounded-md border border-white/15 bg-[#121826] px-2.5 py-1 text-xs text-white outline-none focus:border-orange-400"
+                    >
+                      <option value="full">{t.trailFull}</option>
+                      <option value="5m">{t.trail5m}</option>
+                      <option value="3m">{t.trail3m}</option>
+                      <option value="off">{t.trailOff}</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Toggle
+                      checked={showElevationProfile}
+                      onChange={(v) => void updateSettings({ overlay: { showElevationProfile: v } })}
+                      label={t.showElevationLabel}
+                    />
+                    <span className="text-xs text-white/75">{t.showElevationLabel}</span>
+                  </div>
                 </div>
               )}
             </div>

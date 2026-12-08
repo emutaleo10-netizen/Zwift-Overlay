@@ -35,7 +35,7 @@ body {
 }
 
 .hud-text {
-  font-family: var(--font-display);
+  font-family: var(--hud-font-family, var(--font-display));
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   text-shadow:

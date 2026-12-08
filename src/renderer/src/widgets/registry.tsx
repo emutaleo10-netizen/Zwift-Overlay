@@ -6,7 +6,9 @@ import { LapWidget } from './LapWidget'
 import { MapWidget } from './MapWidget'
 import { MetricWidget } from './MetricWidget'
 import { PowerZoneWidget } from './PowerZoneWidget'
+import { RideStatsWidget } from './RideStatsWidget'
 import { WBalWidget } from './WBalWidget'
+import { WorkoutGraphWidget } from './WorkoutGraphWidget'
 import type { WidgetProps } from './WidgetShell'
 
 type WidgetComponent = (props: WidgetProps) => React.JSX.Element
@@ -64,12 +66,13 @@ export const WIDGET_COMPONENTS: Record<WidgetType, WidgetComponent> = {
   normalizedPower: (p) => (
     <MetricWidget
       {...p}
-      label="Norm. Power"
+      label="NP"
       value={fmtInt(p.metrics?.normalizedPower)}
       unit="W"
       accent={getZone(p.metrics?.normalizedPower, p.settings.athlete.ftp)?.color}
     />
   ),
+  rideStats: RideStatsWidget,
   wkg: (p) => (
     <MetricWidget {...p} label="W/kg" value={fmtFixed(p.metrics?.wkg, 1)} unit="W/kg" accent={p.metrics?.zone?.color} />
   ),
@@ -83,5 +86,6 @@ export const WIDGET_COMPONENTS: Record<WidgetType, WidgetComponent> = {
   lap: LapWidget,
   groups: GroupsWidget,
   map: MapWidget,
-  wbal: WBalWidget
+  wbal: WBalWidget,
+  workoutGraph: WorkoutGraphWidget
 }

@@ -54,6 +54,12 @@ export interface AppStrings {
     launchAsk: string
     launchAuto: string
     launchAlways: string
+    fontFamily: string
+    fontDefault: string
+    fontHelvetica: string
+    fontSans: string
+    fontMono: string
+    fontSerif: string
     currentStatus: string
     statusEdit: string
     statusLocked: string
@@ -73,7 +79,11 @@ export interface AppStrings {
     fontScale: string
     defaultBtn: string
     posSizeLabel: string
+    customLabelLabel: string
+    customLabelPlaceholder: string
+    rideStatsItemsLabel: string
     mapTrailLabel: string
+    showElevationLabel: string
     trailFull: string
     trail5m: string
     trail3m: string
@@ -134,6 +144,7 @@ export interface AppStrings {
     toggleFollow: string
     zoomIn: string
     zoomOut: string
+    reloadRoute: string
   }
 }
 
@@ -149,7 +160,7 @@ const JA: AppStrings = {
     stopped: '停止'
   },
   sourceNames: {
-    'zwift-api': 'Zwift ライブ通信 (Relay API / Sauce方式)',
+    'zwift-api': 'Zwift ライブ通信 (Relay API)',
     'zwift-udp': 'ローカル UDP 受信',
     'sauce-ws': 'Sauce4Zwift ローカル API',
     'zwift-log': 'Zwift ローカル自動連携',
@@ -165,6 +176,7 @@ const JA: AppStrings = {
     power5m: '5分ベストパワー (5m Best)',
     power20m: '20分ベストパワー (20m Best)',
     normalizedPower: 'Normalized Power (NP)',
+    rideStats: 'Ride Stats (まとめ表示)',
     wkg: 'W/kg',
     heartRate: '心拍数',
     cadence: 'ケイデンス',
@@ -172,7 +184,8 @@ const JA: AppStrings = {
     lap: 'ラップ / インターバル',
     groups: 'グループギャップ (Mind the Gap)',
     map: 'インタラクティブマップ',
-    wbal: "W'bal タコメーター"
+    wbal: "W'bal タコメーター",
+    workoutGraph: 'ワークアウト & パワー/心拍グラフ'
   },
   tray: {
     tooltip: 'Zwift Overlay (バックグラウンド待機中 / クリックで設定)',
@@ -222,6 +235,12 @@ const JA: AppStrings = {
     launchAsk: 'Zwift 起動時にオーバーレイを起動するか確認する (Ask)',
     launchAuto: 'Zwift 起動時に自動でオーバーレイを表示する',
     launchAlways: '常にオーバーレイを表示する（Zwift 未起動時も表示）',
+    fontFamily: 'HUD フォント',
+    fontDefault: 'Zwift 風スポーツ (Bahnschrift / 游ゴシック・標準)',
+    fontHelvetica: 'Helvetica / 游ゴシック',
+    fontSans: 'モダンゴシック (Segoe UI / メイリオ)',
+    fontMono: '等幅デジタル (Consolas / BIZ UDゴシック)',
+    fontSerif: 'クラシック明朝 (Georgia / 游明朝)',
     currentStatus: '現在:',
     statusEdit: '編集モード',
     statusLocked: 'ロック中（クリックスルー）',
@@ -245,7 +264,11 @@ const JA: AppStrings = {
     fontScale: '文字サイズ',
     defaultBtn: '既定値',
     posSizeLabel: '位置・サイズ微調整 (px):',
+    customLabelLabel: '表示ラベル:',
+    customLabelPlaceholder: '空欄で既定値',
+    rideStatsItemsLabel: '表示する項目:',
     mapTrailLabel: '走行軌跡表示:',
+    showElevationLabel: '断面プロファイルを表示',
     trailFull: 'ライド全体を表示',
     trail5m: '直近 5 分のみ表示',
     trail3m: '直近 3 分のみ表示',
@@ -275,7 +298,7 @@ const JA: AppStrings = {
     lap: 'ラップ',
     resetRide: 'ライドをリセット',
     modeLabel: 'データ取得モード',
-    modeLive: '方式B-1: Zwift ライブ通信 (Relay API / Sauce方式・遅延ゼロ)',
+    modeLive: 'Zwift ライブ通信 (Relay API / 遅延ゼロ)',
     emailLabel: '観戦用 Zwift メールアドレス',
     passwordLabel: 'パスワード',
     playerIdLabelPrefix: '対象 Player ID（空欄で自動:',
@@ -310,7 +333,8 @@ const JA: AppStrings = {
     recenter: '自車位置にセンター復帰',
     toggleFollow: '自車ズーム追従 / ワールド全体俯瞰切替',
     zoomIn: 'ズームイン',
-    zoomOut: 'ズームアウト'
+    zoomOut: 'ズームアウト',
+    reloadRoute: '現在位置のコースを再読込'
   }
 }
 
@@ -342,6 +366,7 @@ const EN: AppStrings = {
     power5m: '5m Best Power',
     power20m: '20m Best Power',
     normalizedPower: 'Normalized Power (NP)',
+    rideStats: 'Ride Stats (Compact Summary)',
     wkg: 'W/kg',
     heartRate: 'Heart Rate',
     cadence: 'Cadence',
@@ -349,7 +374,8 @@ const EN: AppStrings = {
     lap: 'Lap / Interval',
     groups: 'Group Gaps (Mind the Gap)',
     map: 'Interactive Map',
-    wbal: "W'bal Tachometer"
+    wbal: "W'bal Tachometer",
+    workoutGraph: 'Workout & Power/HR Graph'
   },
   tray: {
     tooltip: 'Zwift Overlay (Running in background / Click for Settings)',
@@ -399,6 +425,12 @@ const EN: AppStrings = {
     launchAsk: 'Ask whether to launch overlay (Ask)',
     launchAuto: 'Automatically show overlay',
     launchAlways: 'Always show overlay (even without Zwift)',
+    fontFamily: 'HUD Font',
+    fontDefault: 'Zwift-style Sport (Bahnschrift / Default)',
+    fontHelvetica: 'Helvetica / Classic Sans',
+    fontSans: 'Modern Sans (Segoe UI)',
+    fontMono: 'Monospace Digital (Consolas)',
+    fontSerif: 'Classic Serif (Georgia / Times)',
     currentStatus: 'Status:',
     statusEdit: 'Edit Mode',
     statusLocked: 'Locked (Click-Through)',
@@ -421,7 +453,11 @@ const EN: AppStrings = {
     fontScale: 'Font Scale',
     defaultBtn: 'Default',
     posSizeLabel: 'Position / Size (px):',
+    customLabelLabel: 'Custom Label:',
+    customLabelPlaceholder: 'Default if empty',
+    rideStatsItemsLabel: 'Displayed Items:',
     mapTrailLabel: 'Map Trail:',
+    showElevationLabel: 'Show Elevation Profile',
     trailFull: 'Full Ride',
     trail5m: 'Last 5 Minutes',
     trail3m: 'Last 3 Minutes',
@@ -486,7 +522,8 @@ const EN: AppStrings = {
     recenter: 'Re-center on Rider',
     toggleFollow: 'Toggle Follow Rider / Full World View',
     zoomIn: 'Zoom In',
-    zoomOut: 'Zoom Out'
+    zoomOut: 'Zoom Out',
+    reloadRoute: 'Reload route at current position'
   }
 }
 

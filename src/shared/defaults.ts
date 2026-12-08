@@ -1,4 +1,38 @@
-import type { AppSettings, WidgetConfig, WidgetType } from './types/settings'
+import type { AppSettings, RideStatKey, WidgetConfig, WidgetType } from './types/settings'
+
+export const ALL_RIDE_STAT_KEYS: readonly RideStatKey[] = [
+  'power5s',
+  'power1m',
+  'power5m',
+  'power20m',
+  'power60m',
+  'avgPower',
+  'np',
+  'tss',
+  'avgWkg',
+  'power',
+  'power3s',
+  'wkg',
+  'heartRate',
+  'cadence',
+  'speed',
+  'wbal',
+  'grade',
+  'altitude',
+  'rideTime',
+  'lapTime',
+  'lapAvgPower'
+]
+
+export const DEFAULT_RIDE_STATS_ITEMS: readonly RideStatKey[] = [
+  'power5s',
+  'power1m',
+  'power5m',
+  'power20m',
+  'np',
+  'tss',
+  'avgWkg'
+]
 
 export const WIDGET_LABELS: Record<WidgetType, string> = {
   power: 'パワー',
@@ -8,6 +42,7 @@ export const WIDGET_LABELS: Record<WidgetType, string> = {
   power5m: '5分ベストパワー (5m Best)',
   power20m: '20分ベストパワー (20m Best)',
   normalizedPower: 'Normalized Power (NP)',
+  rideStats: 'Ride Stats (まとめ表示)',
   wkg: 'W/kg',
   heartRate: '心拍数',
   cadence: 'ケイデンス',
@@ -15,7 +50,8 @@ export const WIDGET_LABELS: Record<WidgetType, string> = {
   lap: 'ラップ / インターバル',
   groups: 'グループギャップ (Mind the Gap)',
   map: 'インタラクティブマップ',
-  wbal: "W'bal タコメーター"
+  wbal: "W'bal タコメーター",
+  workoutGraph: 'ワークアウト & パワー/心拍グラフ'
 }
 
 export const WIDGET_TYPES: readonly WidgetType[] = [
@@ -26,6 +62,7 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   'power5m',
   'power20m',
   'normalizedPower',
+  'rideStats',
   'wkg',
   'heartRate',
   'cadence',
@@ -33,7 +70,8 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   'lap',
   'groups',
   'map',
-  'wbal'
+  'wbal',
+  'workoutGraph'
 ]
 
 /** 既定レイアウトの基準解像度 */
@@ -54,6 +92,7 @@ export const DEFAULT_WIDGETS: readonly WidgetConfig[] = [
   { id: 'power5m', type: 'power5m', visible: true, x: LEFT_X, y: 413, width: LEFT_W, height: 72, bgOpacity: 0.3, fontScale: 1 },
   { id: 'power20m', type: 'power20m', visible: true, x: LEFT_X, y: 492, width: LEFT_W, height: 72, bgOpacity: 0.3, fontScale: 1 },
   { id: 'normalizedPower', type: 'normalizedPower', visible: true, x: LEFT_X, y: 571, width: LEFT_W, height: 72, bgOpacity: 0.3, fontScale: 1 },
+  { id: 'rideStats', type: 'rideStats', visible: false, x: LEFT_X, y: 255, width: 260, height: 280, bgOpacity: 0.55, fontScale: 1 },
   { id: 'wkg', type: 'wkg', visible: false, x: OPT_X, y: 320, width: OPT_W, height: 90, bgOpacity: 0.55, fontScale: 1 },
   { id: 'heartRate', type: 'heartRate', visible: false, x: OPT_X, y: 420, width: OPT_W, height: 90, bgOpacity: 0.55, fontScale: 1 },
   { id: 'cadence', type: 'cadence', visible: false, x: OPT_X, y: 520, width: OPT_W, height: 90, bgOpacity: 0.55, fontScale: 1 },
@@ -61,7 +100,8 @@ export const DEFAULT_WIDGETS: readonly WidgetConfig[] = [
   { id: 'lap', type: 'lap', visible: false, x: OPT_X, y: 710, width: OPT_W + 20, height: 135, bgOpacity: 0.55, fontScale: 1 },
   { id: 'groups', type: 'groups', visible: true, x: 282, y: 334, width: 220, height: 560, bgOpacity: 0.65, fontScale: 1 },
   { id: 'map', type: 'map', visible: true, x: 1440, y: 27, width: 468, height: 296, bgOpacity: 0.85, fontScale: 1 },
-  { id: 'wbal', type: 'wbal', visible: true, x: LEFT_X, y: 675, width: 249, height: 212, bgOpacity: 0.45, fontScale: 1 }
+  { id: 'wbal', type: 'wbal', visible: true, x: LEFT_X, y: 675, width: 249, height: 212, bgOpacity: 0.45, fontScale: 1 },
+  { id: 'workoutGraph', type: 'workoutGraph', visible: false, x: 520, y: 890, width: 880, height: 165, bgOpacity: 0.65, fontScale: 1 }
 ]
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -70,11 +110,15 @@ export const DEFAULT_SETTINGS: AppSettings = {
   dataSource: { id: 'zwift-api', options: { username: '', password: '', playerId: 0, pollMs: 1500 } },
   overlay: {
     language: 'ja',
+    fontFamily: 'default',
+    rideStatsItems: [...DEFAULT_RIDE_STATS_ITEMS],
+    rideStatsLabels: {},
     displayId: null,
     gridSize: 10,
     layoutBase: { ...DEFAULT_LAYOUT_BASE },
     launchBehavior: 'ask',
     mapTrailMode: 'full',
+    showElevationProfile: true,
     autoCloseWithZwift: true,
     quitOnSettingsClose: false,
     runAtLogin: true

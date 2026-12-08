@@ -1,10 +1,20 @@
 import { useCallback, useEffect, useState } from 'react'
 import { LIMITS } from '@shared/defaults'
-import type { WidgetConfig } from '@shared/types/settings'
+import type { AppFontFamily, WidgetConfig } from '@shared/types/settings'
 import { useAppStore } from '@renderer/stores/appStore'
 import { WIDGET_COMPONENTS } from '@renderer/widgets/registry'
 import { EditToolbar } from './EditToolbar'
 import { WidgetFrame } from './WidgetFrame'
+
+const FONT_FAMILY_CSS: Record<AppFontFamily, string> = {
+  // Zwift 本体の DIN 系 HUD フォント（ZwiftSprint）に最も近い Windows 標準 Bahnschrift をデフォルト採用
+  default: "'Bahnschrift', 'DIN Alternate', 'Segoe UI', 'Yu Gothic UI', Meiryo, 'メイリオ', sans-serif",
+  helvetica:
+    "'Helvetica Neue', Helvetica, 'Times New Roman', 'Yu Gothic UI', 'Yu Gothic', YuGothic, Meiryo, 'メイリオ', sans-serif",
+  sans: "'Segoe UI', 'Yu Gothic UI', Meiryo, 'メイリオ', sans-serif",
+  mono: "'Consolas', 'Cascadia Mono', 'BIZ UDGothic', monospace",
+  serif: "'Georgia', 'Times New Roman', 'Yu Mincho', '游明朝', serif"
+}
 
 export function OverlayApp(): React.JSX.Element | null {
   const { settings, mode, metrics, shortcutStatus, connect, updateSettings, setWidgetsLocal } = useAppStore()
@@ -63,9 +73,14 @@ export function OverlayApp(): React.JSX.Element | null {
 
   if (!settings) return null
   const gridSize = settings.overlay.gridSize
+  const hudFontCss = FONT_FAMILY_CSS[settings.overlay.fontFamily ?? 'default'] ?? FONT_FAMILY_CSS.default
 
   return (
-    <div className="relative h-full w-full" onMouseDown={() => editing && setSelectedId(null)}>
+    <div
+      className="relative h-full w-full"
+      style={{ '--hud-font-family': hudFontCss } as React.CSSProperties}
+      onMouseDown={() => editing && setSelectedId(null)}
+    >
       {editing && (
         <div
           className="edit-grid absolute inset-0 bg-black/30"
@@ -74,7 +89,15 @@ export function OverlayApp(): React.JSX.Element | null {
       )}
 
       {settings.widgets
-        .filter((w) => w.visible)
+        .filter((w) => {
+          if (!w.visible) return false
+          // ワークアウトグラフは編集モード中、またはワークアウト実行中（未完了）のときのみ自動表示
+          if (w.type === 'workoutGraph' && !editing) {
+            const wo = metrics?.workout
+            return Boolean(wo && !wo.completed && wo.blocks.length > 0)
+          }
+          return true
+        })
         .map((w) => {
           const Component = WIDGET_COMPONENTS[w.type]
           return (

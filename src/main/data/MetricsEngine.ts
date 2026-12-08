@@ -1,5 +1,5 @@
 import { getZone } from '@shared/zones'
-import type { LapState, MetricsSnapshot, RawSample } from '@shared/types/metrics'
+import type { LapState, MetricsSnapshot, PowerHrHistoryPoint, RawSample } from '@shared/types/metrics'
 import type { AthleteSettings } from '@shared/types/settings'
 
 export type EngineSnapshot = Omit<MetricsSnapshot, 'source'>
@@ -43,6 +43,7 @@ const POWER_30S_MS = 30_000
 const POWER_1M_MS = 60_000
 const POWER_5M_MS = 300_000
 const POWER_20M_MS = 1_200_000
+const POWER_60M_MS = 3_600_000
 
 /**
  * 生サンプルから派生メトリクスを計算する。Electron に依存しない純粋なクラス。
@@ -66,11 +67,18 @@ export class MetricsEngine {
   private npSum4 = 0
   private npDur = 0
   private powerElapsedMs = 0
+  /** ライド全体の平均パワー算出用 */
+  private ridePowerSum = 0
+  private ridePowerDur = 0
   /** ライド中の各区間ベスト平均パワー (Best Effort) */
   private bestPower5s: number | null = null
   private bestPower1m: number | null = null
   private bestPower5m: number | null = null
   private bestPower20m: number | null = null
+  private bestPower60m: number | null = null
+  /** パワー/心拍グラフ用の履歴（2秒間隔・最大1800点） */
+  private powerHrHistory: PowerHrHistoryPoint[] = []
+  private lastHistoryTs = 0
 
   constructor(
     private readonly getAthlete: () => AthleteSettings,
@@ -79,7 +87,7 @@ export class MetricsEngine {
     this.windowMs = opts.windowMs ?? 3000
     this.staleMs = opts.staleMs ?? 15000
     this.maxGapMs = opts.maxGapMs ?? 4000
-    this.maxPowerHistoryMs = Math.max(this.windowMs, POWER_20M_MS)
+    this.maxPowerHistoryMs = Math.max(this.windowMs, POWER_60M_MS)
   }
 
   ingest(s: RawSample): void {
@@ -123,6 +131,27 @@ export class MetricsEngine {
     this.last = s
 
     if (s.power != null) {
+      // 2秒ごとにパワー＆心拍履歴を記録（ワークアウトグラフ重ね描き用）
+      if (s.timestamp - this.lastHistoryTs >= 2000) {
+        this.lastHistoryTs = s.timestamp
+        const elapsedSec =
+          s.workout && s.workout.elapsedSec >= 0
+            ? s.workout.elapsedSec
+            : Math.max(0, Math.round((s.timestamp - (this.rideStartTs ?? s.timestamp)) / 1000))
+        this.powerHrHistory.push({
+          elapsedSec,
+          power: s.power,
+          heartRate: s.heartRate != null && s.heartRate > 0 ? s.heartRate : undefined
+        })
+        if (this.powerHrHistory.length > 1800) {
+          const half = 900
+          const decimated: PowerHrHistoryPoint[] = []
+          for (let i = 0; i < half; i += 2) decimated.push(this.powerHrHistory[i])
+          for (let i = half; i < this.powerHrHistory.length; i++) decimated.push(this.powerHrHistory[i])
+          this.powerHrHistory = decimated
+        }
+      }
+
       this.powerHistory.push({ timestamp: s.timestamp, power: s.power })
       const cutoff = s.timestamp - this.maxPowerHistoryMs - this.maxGapMs
       while (this.powerHistory.length > 1 && this.powerHistory[0].timestamp < cutoff) {
@@ -131,6 +160,8 @@ export class MetricsEngine {
 
       if (dtPower > 0) {
         this.powerElapsedMs += dtPower
+        this.ridePowerSum += s.power * dtPower
+        this.ridePowerDur += dtPower
         // ライド中の各区間 Best Effort (最高平均パワー) を更新（区間長に達してから算出）
         if (this.powerElapsedMs >= POWER_5S_MS) {
           const p5s = this.powerWindowAverage(POWER_5S_MS)
@@ -147,6 +178,10 @@ export class MetricsEngine {
         if (this.powerElapsedMs >= POWER_20M_MS) {
           const p20m = this.powerWindowAverage(POWER_20M_MS)
           if (p20m != null && (this.bestPower20m === null || p20m > this.bestPower20m)) this.bestPower20m = p20m
+        }
+        if (this.powerElapsedMs >= POWER_60M_MS) {
+          const p60m = this.powerWindowAverage(POWER_60M_MS)
+          if (p60m != null && (this.bestPower60m === null || p60m > this.bestPower60m)) this.bestPower60m = p60m
         }
 
         // Coggan 標準定義: 30秒以上経過後から30秒移動平均パワーの4乗を積算する（ライド全体）
@@ -180,10 +215,15 @@ export class MetricsEngine {
     this.npSum4 = 0
     this.npDur = 0
     this.powerElapsedMs = 0
+    this.ridePowerSum = 0
+    this.ridePowerDur = 0
     this.bestPower5s = null
     this.bestPower1m = null
     this.bestPower5m = null
     this.bestPower20m = null
+    this.bestPower60m = null
+    this.powerHrHistory = []
+    this.lastHistoryTs = 0
   }
 
   snapshot(now = Date.now()): EngineSnapshot {
@@ -199,7 +239,16 @@ export class MetricsEngine {
     const power1m = this.bestPower1m
     const power5m = this.bestPower5m
     const power20m = this.bestPower20m
+    const power60m = this.bestPower60m
     const normalizedPower = this.npDur > 0 ? Math.pow(this.npSum4 / this.npDur, 0.25) : null
+    const avgPower = this.ridePowerDur > 0 ? this.ridePowerSum / this.ridePowerDur : null
+    const avgWkg = avgPower != null && weightKg > 0 ? avgPower / weightKg : null
+    const rideElapsedMs = this.rideStartTs === null ? 0 : Math.max(0, endTs - this.rideStartTs)
+    // Coggan 標準 TSS = (sec * NP * (NP / FTP)) / (FTP * 3600) * 100
+    const tss =
+      normalizedPower != null && ftp > 0 && this.powerElapsedMs > 0
+        ? ((this.powerElapsedMs / 1000) * normalizedPower * (normalizedPower / ftp)) / (ftp * 3600) * 100
+        : null
     const wkg = power3s != null && weightKg > 0 ? power3s / weightKg : null
     const curWBalJ = this.wBalJ ?? wPrime
     const wBal = stale
@@ -218,19 +267,25 @@ export class MetricsEngine {
       power1m,
       power5m,
       power20m,
+      power60m,
+      avgPower,
       normalizedPower,
+      tss,
+      avgWkg,
       wkg,
       heartRate: stale ? null : (last?.heartRate ?? null),
       cadence: stale ? null : (last?.cadence ?? null),
       speed: stale ? null : (last?.speed ?? null),
       zone: getZone(power3s, ftp),
       wBal,
-      rideElapsedMs: this.rideStartTs === null ? 0 : Math.max(0, endTs - this.rideStartTs),
+      rideElapsedMs,
       currentLap: this.lap
         ? toLapState(this.lap, this.lapIndex, Math.max(endTs, this.lap.startTs))
         : { index: this.lapIndex, elapsedMs: 0, avgPower: null, avgHeartRate: null, avgCadence: null },
       previousLap: this.prevLap,
-      world: stale ? null : (last?.world ?? null)
+      world: stale ? null : (last?.world ?? null),
+      workout: stale ? null : (last?.workout ?? null),
+      powerHrHistory: this.powerHrHistory.length > 0 ? this.powerHrHistory.slice() : undefined
     }
   }
 

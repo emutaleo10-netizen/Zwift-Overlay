@@ -6,6 +6,7 @@ export type WidgetType =
   | 'power5m'
   | 'power20m'
   | 'normalizedPower'
+  | 'rideStats'
   | 'wkg'
   | 'heartRate'
   | 'cadence'
@@ -14,6 +15,7 @@ export type WidgetType =
   | 'groups'
   | 'map'
   | 'wbal'
+  | 'workoutGraph'
 
 export interface WidgetConfig {
   id: string
@@ -28,6 +30,8 @@ export interface WidgetConfig {
   bgOpacity: number
   /** フォント倍率 0.5〜3 */
   fontScale: number
+  /** カスタム表示ラベル（空欄の場合は既定ラベルを使用） */
+  customLabel?: string
 }
 
 export interface AthleteSettings {
@@ -53,10 +57,39 @@ export interface DataSourceSettings {
 export type ZwiftLaunchBehavior = 'ask' | 'auto' | 'always'
 export type MapTrailMode = 'full' | '5m' | '3m' | 'off'
 export type AppLanguage = 'ja' | 'en'
+export type AppFontFamily = 'default' | 'helvetica' | 'sans' | 'mono' | 'serif'
+export type RideStatKey =
+  | 'power'
+  | 'power3s'
+  | 'power5s'
+  | 'power1m'
+  | 'power5m'
+  | 'power20m'
+  | 'power60m'
+  | 'avgPower'
+  | 'np'
+  | 'tss'
+  | 'wkg'
+  | 'avgWkg'
+  | 'heartRate'
+  | 'cadence'
+  | 'speed'
+  | 'wbal'
+  | 'grade'
+  | 'altitude'
+  | 'rideTime'
+  | 'lapTime'
+  | 'lapAvgPower'
 
 export interface OverlaySettings {
   /** UI の表示言語 ('ja' | 'en') */
   language?: AppLanguage
+  /** HUD オーバーレイの表示フォント */
+  fontFamily?: AppFontFamily
+  /** Ride Stats まとめウィジェットに表示する項目と並び順 */
+  rideStatsItems?: RideStatKey[]
+  /** Ride Stats まとめウィジェット各項目のカスタム表記名 */
+  rideStatsLabels?: Partial<Record<RideStatKey, string>>
   /** null の場合はプライマリディスプレイ */
   displayId: number | null
   gridSize: number
@@ -66,6 +99,8 @@ export interface OverlaySettings {
   launchBehavior?: ZwiftLaunchBehavior
   /** マップの走行軌跡表示モード: 'full'=ライド全体, '5m'=直近5分, '3m'=直近3分, 'off'=非表示 */
   mapTrailMode?: MapTrailMode
+  /** マップ下部の断面高低差プロファイルを表示するか */
+  showElevationProfile?: boolean
   /** Zwift アプリ (ZwiftApp.exe) 終了時にオーバーレイも自動的にオフにするか */
   autoCloseWithZwift?: boolean
   /** 設定ウィンドウを閉じたときにアプリ（Electron）自体も終了するか */

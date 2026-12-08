@@ -1,4 +1,4 @@
-# Zwift Overlay (v0.1.2)
+# Zwift Overlay (v0.1.3)
 
 English | [日本語](README.ja.md)
 
@@ -13,22 +13,23 @@ Built with Electron, TypeScript, React, and Tailwind CSS, it displays Best Effor
 
 - Built-in Language Switcher (English / Japanese)
   - Switch between English and Japanese instantly from the top-right toggle in Settings (updates Settings, Edit Mode, system tray, and launch dialogs without restarting).
-- Ride Best Effort Power & Normalized Power (Enabled by default)
-  - Live ride Best Effort power for 5s, 1m, 5m, and 20m intervals
-  - Full-ride Normalized Power (NP, Coggan formula)
+- Ride Best Effort Power, Normalized Power & Compact Ride Stats
+  - Live ride Best Effort power for 5s, 1m, 5m, 20m, and 60m intervals plus full-ride Normalized Power (NP) and Average W/kg
+  - Available both as individual widgets and as a compact Zwift-style "Ride Stats" summary widget (including NP, which Zwift's built-in Ride Stats does not show)
 - W'bal Tachometer (Enabled by default)
   - Real-time anaerobic work capacity (W'bal) gauge using the Skiba differential model (Green > 50%, Yellow 20–50%, Red <= 20%)
 - Group Gaps — Mind the Gap (Enabled by default)
   - Vertical timeline showing time gaps, pack size, average power, and speed of riders/groups ahead and behind you
 - Interactive Map & Full-Course Elevation Profile (Enabled by default)
   - High-resolution maps for all 13 Zwift worlds and full-course elevation profiles for 386 routes
-  - Shows your live position pin, completed section highlight, and nearby riders on the elevation profile (with multi-lap anti-warp tracking for circuits like Sacré Trois!)
-  - Automatic off-route detection: if you make a manual turn or U-turn off your chosen route, the route name badge and elevation profile automatically switch to match the road you are riding
+  - Shows route name with remaining distance to finish, Zwift-style color-coded grade indicator, and an optional full-course elevation profile (toggleable on/off)
+  - Automatic off-route detection triggers only after manual U-turns or branch turns (plus a manual route reload button), preventing false switches during lead-ins
   - Configurable ride trail display (Full Ride / Last 5 Minutes / Last 3 Minutes / Hidden)
   - Pan by dragging, scroll/button zoom, follow-rider toggle, and heading-up rotation
 - Optional Basic Metric Widgets (Disabled by default)
   - Instant Power, 3s Avg Power, W/kg, Heart Rate, Cadence, Power Zone Bar, and Lap/Interval widgets can be enabled anytime in Settings
-- Flexible Layout & Multi-Display Support
+- Flexible Layout, Custom Fonts & Multi-Display Support
+  - Choose from 5 HUD font presets in Settings (Default / Modern Sans / Sport Bold / Monospace / Classic Serif)
   - Toggle widgets, adjust background opacity and font scale, drag & resize in Edit Mode
   - Fine-tune position (X/Y) and size (W/H) in 1px steps using arrow keys or Settings fields
   - Automatically handles mixed-resolution / mixed-DPI multi-monitor setups
@@ -51,7 +52,7 @@ Built with Electron, TypeScript, React, and Tailwind CSS, it displays Best Effor
 
 ### Option 1: Windows Installer (Recommended)
 
-1. Download `Zwift-Overlay-Setup-0.1.2.exe` from the Releases page.
+1. Download `Zwift-Overlay-Setup-0.1.3.exe` from the Releases page.
 2. Run the installer and follow the setup wizard.
 3. Launch Zwift Overlay from the Start Menu or Desktop shortcut.
 

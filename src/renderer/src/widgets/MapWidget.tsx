@@ -22,13 +22,14 @@ const ROUTE_POLYLINE = WORLD_ROUTE.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1
 /** 起動時・未接続時の初期マップ位置（Watopia メインスタートゲート前 / Downtown Start Banner） */
 const WATOPIA_START_GATE = { x: 19200, y: -87300 } as const
 
-/** 勾配に応じた右上バッジの背景色 */
-function gradeBadgeColor(gradePct: number): string {
-  const abs = Math.abs(gradePct)
-  if (abs >= 8) return '#b91c1c'
-  if (abs >= 4) return '#c2410c'
-  if (abs >= 1.5) return '#b45309'
-  return '#be123c'
+/** 勾配に応じた色（登り: 黄/オレンジ/赤、下り: 水色、平坦: 白） */
+function zwiftGradeTextColor(gradePct: number): string {
+  const g = Math.round(gradePct)
+  if (g >= 10) return '#ef4444'
+  if (g >= 6) return '#f97316'
+  if (g >= 3) return '#facc15'
+  if (g <= -3) return '#38bdf8'
+  return '#ffffff'
 }
 
 /**
@@ -76,6 +77,8 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
   const [hoveredEntityId, setHoveredEntityId] = useState<string | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const [mapImgFailed, setMapImgFailed] = useState(false)
+  const [manualReloadTick, setManualReloadTick] = useState(0)
+  const [hoverRatio, setHoverRatio] = useState<number | null>(null)
 
   const containerRef = useRef<HTMLDivElement | null>(null)
   const dragStateRef = useRef<{
@@ -134,12 +137,18 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
   const routeTrackRef = useRef<{
     baseKey: string
     overrideRoute: ZwiftRouteProfile | null
+    hasBeenOnBaseRoute: boolean
+    uTurnStreak: number
     offRouteStreak: number
     lastDistanceM?: number
+    lastManualReloadTick: number
   }>({
     baseKey: '',
     overrideRoute: null,
-    offRouteStreak: 0
+    hasBeenOnBaseRoute: false,
+    uTurnStreak: 0,
+    offRouteStreak: 0,
+    lastManualReloadTick: 0
   })
 
   // 実走行軌跡から地図上の進行方向角度（度）と単位ベクトルを安定算出
@@ -174,7 +183,8 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
   }, [hasLiveWorldCoords, selfX, selfY, world, worldMeta])
 
   // 現在走行中のコース（ルート）プロファイルを特定
-  // 元のコースから途中でそれた場合（分岐でのターン・Uターン等）は、現在走行中の道路・進行方向に合致するコースへ自動更新する
+  // スタート直後のリードイン区間での誤切替を防ぎ、一度本コースに乗った後の
+  // マニュアル Uターン・分岐コースチェンジ、または手動リロード時のみ現在地コースを再読込する
   const { activeRoute, isOffRouteOverride } = useMemo(() => {
     if (!hasLiveWorldCoords) {
       return { activeRoute: null as ZwiftRouteProfile | null, isOffRouteOverride: false }
@@ -198,6 +208,8 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
     if (tracker.baseKey !== baseKey || isRideReset) {
       tracker.baseKey = baseKey
       tracker.overrideRoute = null
+      tracker.hasBeenOnBaseRoute = false
+      tracker.uTurnStreak = 0
       tracker.offRouteStreak = 0
     }
     tracker.lastDistanceM = world?.distanceM
@@ -209,46 +221,74 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
 
     const dirX = travelDirRef.current?.dx
     const dirY = travelDirRef.current?.dy
-    const { minAlignedDist } = distanceToRoute(currentRoute, selfX, selfY, dirX, dirY)
+    const { minDist, minAlignedDist } = distanceToRoute(currentRoute, selfX, selfY, dirX, dirY)
 
-    // 96点サンプリングのカーブ誤差を考慮し、180m (18,000cm) 以内かつ順方向ならコース上とみなす
-    if (minAlignedDist <= 18000) {
-      tracker.offRouteStreak = 0
-    } else {
-      tracker.offRouteStreak += 1
-      // 3回連続でコース外にいる場合、現在位置・直近軌跡に最も合致するコースへ自動切替
-      if (tracker.offRouteStreak >= 3) {
-        const recentPoints: [number, number][] = []
-        if (world?.trail && world.trail.length > 0) {
-          const step = Math.max(1, Math.floor(Math.min(world.trail.length, 24) / 4))
-          for (let i = world.trail.length - 1; i >= 0 && recentPoints.length < 4; i -= step) {
-            const tp = world.trail[i]
-            if (tp.rawX !== undefined && tp.rawY !== undefined) {
-              const mp = worldPosToMapXY(worldMeta, tp.rawX, tp.rawY)
-              recentPoints.push([mp.x, mp.y])
-            }
+    // ベースコース上に一度でも乗ったことを確認する（リードイン中の誤切替を防止）
+    if (!tracker.hasBeenOnBaseRoute && baseRoute) {
+      const baseCheck = distanceToRoute(baseRoute, selfX, selfY, dirX, dirY)
+      if (baseCheck.minAlignedDist <= 18000) {
+        tracker.hasBeenOnBaseRoute = true
+      }
+    }
+
+    const isManualReload = manualReloadTick !== tracker.lastManualReloadTick
+    if (isManualReload) {
+      tracker.lastManualReloadTick = manualReloadTick
+    }
+
+    let shouldRescan = isManualReload
+    if (!shouldRescan && tracker.hasBeenOnBaseRoute) {
+      // 1. マニュアル Uターン検知（同じ道路上で進行方向が逆転した状態が3回連続）
+      const isUTurn = minDist <= 12000 && minAlignedDist > 25000
+      if (isUTurn) {
+        tracker.uTurnStreak += 1
+      } else {
+        tracker.uTurnStreak = 0
+      }
+
+      // 2. マニュアル分岐ターン検知（本コースから 250m 以上明確に逸脱した状態が5回連続）
+      if (minDist > 25000) {
+        tracker.offRouteStreak += 1
+      } else {
+        tracker.offRouteStreak = 0
+      }
+
+      if (tracker.uTurnStreak >= 3 || tracker.offRouteStreak >= 5) {
+        shouldRescan = true
+      }
+    }
+
+    if (shouldRescan) {
+      const recentPoints: [number, number][] = []
+      if (world?.trail && world.trail.length > 0) {
+        const step = Math.max(1, Math.floor(Math.min(world.trail.length, 24) / 4))
+        for (let i = world.trail.length - 1; i >= 0 && recentPoints.length < 4; i -= step) {
+          const tp = world.trail[i]
+          if (tp.rawX !== undefined && tp.rawY !== undefined) {
+            const mp = worldPosToMapXY(worldMeta, tp.rawX, tp.rawY)
+            recentPoints.push([mp.x, mp.y])
           }
-        }
-        const matched = findNearestRouteForPosition({
-          courseId: worldMeta.courseId,
-          mapX: selfX,
-          mapY: selfY,
-          dirX,
-          dirY,
-          recentPoints,
-          excludeRouteId: currentRoute.id,
-          maxDistCm: 18000
-        })
-        if (matched) {
-          // 元のベースルートに戻った場合はオーバーライドを解除
-          if (baseRoute && matched.route.id === baseRoute.id) {
-            tracker.overrideRoute = null
-          } else {
-            tracker.overrideRoute = matched.route
-          }
-          tracker.offRouteStreak = 0
         }
       }
+      const matched = findNearestRouteForPosition({
+        courseId: worldMeta.courseId,
+        mapX: selfX,
+        mapY: selfY,
+        dirX,
+        dirY,
+        recentPoints,
+        excludeRouteId: isManualReload ? undefined : currentRoute.id,
+        maxDistCm: 18000
+      })
+      if (matched) {
+        if (baseRoute && matched.route.id === baseRoute.id) {
+          tracker.overrideRoute = null
+        } else {
+          tracker.overrideRoute = matched.route
+        }
+      }
+      tracker.uTurnStreak = 0
+      tracker.offRouteStreak = 0
     }
 
     const resolved = tracker.overrideRoute ?? baseRoute
@@ -256,7 +296,17 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
       activeRoute: resolved,
       isOffRouteOverride: tracker.overrideRoute !== null
     }
-  }, [hasLiveWorldCoords, selfX, selfY, world?.distanceM, world?.routeId, world?.trail, world?.worldName, worldMeta])
+  }, [
+    hasLiveWorldCoords,
+    manualReloadTick,
+    selfX,
+    selfY,
+    world?.distanceM,
+    world?.routeId,
+    world?.trail,
+    world?.worldName,
+    worldMeta
+  ])
 
   // コース全体に対する現在地の進行度 (0.0 〜 1.0)
   // 周回コースで別周回へ飛ばないよう、同一ルート走行中の前回進行度をトラッキングする
@@ -389,8 +439,28 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
       }
     }
 
-    return { line, area, w, h, curX, curY, nearbyDots }
+    return { line, area, w, h, curX, curY, nearbyDots, srcPoints, coords }
   }, [activeRoute, courseProgress, hasLiveWorldCoords, isMockSource, world?.groups?.nodes, world?.trail])
+
+  // 断面プロファイルにマウスホバーした地点の標高・距離・座標を算出
+  const hoveredProfileInfo = useMemo(() => {
+    if (hoverRatio === null || elevationProfile.srcPoints.length < 2) return null
+    const r = Math.max(0, Math.min(1, hoverRatio))
+    const exactIdx = r * (elevationProfile.srcPoints.length - 1)
+    const i0 = Math.min(elevationProfile.srcPoints.length - 1, Math.floor(exactIdx))
+    const i1 = Math.min(elevationProfile.srcPoints.length - 1, i0 + 1)
+    const frac = exactIdx - i0
+    const altM = Math.round(elevationProfile.srcPoints[i0] * (1 - frac) + elevationProfile.srcPoints[i1] * frac)
+    const y = elevationProfile.coords[i0].y * (1 - frac) + elevationProfile.coords[i1].y * frac
+    const distKm =
+      activeRoute && activeRoute.distanceM > 0 ? ((r * activeRoute.distanceM) / 1000).toFixed(1) : null
+    return {
+      xPct: r * 100,
+      yPct: (y / elevationProfile.h) * 100,
+      altM,
+      distKm
+    }
+  }, [activeRoute, elevationProfile, hoverRatio])
 
   // カメラのビューボックスと描画スケール単位
   const { viewBox, span, unit, cameraCenterX, cameraCenterY } = useMemo(() => {
@@ -502,9 +572,17 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
 
   const scale = config.fontScale
   const isPanned = Math.hypot(panOffset.x, panOffset.y) > unit * 5
+  const showElevationProfile = settings.overlay.showElevationProfile ?? true
   const displayRouteName = isOffRouteOverride
     ? (activeRoute?.name || worldMeta.name)
     : (world?.worldName || activeRoute?.name || worldMeta.name)
+  const remainingDistLabel = useMemo(() => {
+    if (!hasLiveWorldCoords || !activeRoute || activeRoute.distanceM <= 0) return null
+    const remM = Math.max(0, activeRoute.distanceM * (1 - Math.max(0, Math.min(1, courseProgress))))
+    return remM >= 1000 ? `${(remM / 1000).toFixed(1)} km` : `${Math.round(remM)} m`
+  }, [activeRoute, courseProgress, hasLiveWorldCoords])
+  const roundedGrade = Math.round(gradePct) === 0 ? 0 : Math.round(gradePct)
+  const gradeFontPx = Math.min(26, Math.max(13, Math.round(19 * scale)))
 
   return (
     <div
@@ -758,10 +836,34 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
         </g>
       </svg>
 
-      {/* 左上 コース名バッジ */}
+      {/* 左上 コース名バッジ + ゴールまでの残り距離 + 手動コース再読込ボタン */}
       {(world?.worldName || useOfficialWorldMap) && (
-        <div className="pointer-events-none absolute top-2.5 left-12 max-w-[58%] truncate rounded-md bg-black/60 px-2.5 py-1 text-[0.75em] font-semibold text-white/95 backdrop-blur-sm">
-          {displayRouteName}
+        <div className="no-widget-drag absolute top-2.5 left-12 flex max-w-[62%] items-center gap-2 rounded-md bg-black/65 px-2.5 py-1 text-[0.75em] font-semibold text-white/95 backdrop-blur-sm">
+          <span className="truncate">{displayRouteName}</span>
+          {remainingDistLabel && (
+            <span className="flex shrink-0 items-center gap-0.5 text-white/90 tabular-nums">
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-orange-400" fill="currentColor">
+                <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z" />
+              </svg>
+              <span>{remainingDistLabel}</span>
+            </span>
+          )}
+          {hasLiveWorldCoords && (
+            <button
+              type="button"
+              title={tMap.reloadRoute}
+              onClick={(e) => {
+                e.stopPropagation()
+                setManualReloadTick((v) => v + 1)
+              }}
+              className="ml-0.5 flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded text-white/60 hover:bg-white/15 hover:text-white"
+            >
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <path d="M21 12a9 9 0 11-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+            </button>
+          )}
         </div>
       )}
 
@@ -837,29 +939,48 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
         </div>
       </div>
 
-      {/* 右上 勾配バッジ ("1.2% 🚴") */}
-      <div
-        className="pointer-events-none absolute top-0 right-0 flex items-baseline gap-1 rounded-bl-2xl px-3.5 py-1.5 text-white shadow-lg transition-colors duration-300"
-        style={{ backgroundColor: gradeBadgeColor(gradePct) }}
-      >
-        <span className="text-[1.35em] font-bold tracking-tight tabular-nums">
-          {gradePct >= 0 ? gradePct.toFixed(1) : gradePct.toFixed(1)}
-        </span>
-        <span className="text-[0.95em] font-semibold opacity-90">%</span>
-        <svg viewBox="0 0 24 24" className="ml-0.5 h-4 w-4 self-center opacity-90" fill="none" stroke="currentColor" strokeWidth="2">
-          <circle cx="6" cy="17" r="3" />
-          <circle cx="18" cy="17" r="3" />
-          <path d="M6 17l4-7h5l3 7M10 10l3 7M13 6h2" />
+      {/* 右上 道路標識ピクトグラム風 勾配インジケーター（文字サイズ拡大時もはみ出さない） */}
+      <div className="pointer-events-none absolute top-2.5 right-2.5 flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/65 px-2.5 py-1 shadow-lg backdrop-blur-sm">
+        {/* 勾配道路標識ピクトグラム（登り / 下り / 平坦） */}
+        <svg viewBox="0 0 28 22" className="h-5 w-6 shrink-0" aria-hidden="true">
+          {gradePct >= 0.5 ? (
+            <>
+              <polygon points="2,19 26,19 26,6" fill="rgba(255,255,255,0.22)" stroke="rgba(255,255,255,0.75)" strokeWidth="1.4" strokeLinejoin="round" />
+              <line x1="6" y1="15.5" x2="21" y2="7.5" stroke={zwiftGradeTextColor(gradePct)} strokeWidth="2.2" strokeLinecap="round" />
+              <polyline points="16.5,6.5 21.8,7.2 19.6,11.8" fill="none" stroke={zwiftGradeTextColor(gradePct)} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </>
+          ) : gradePct <= -0.5 ? (
+            <>
+              <polygon points="2,6 2,19 26,19" fill="rgba(255,255,255,0.22)" stroke="rgba(255,255,255,0.75)" strokeWidth="1.4" strokeLinejoin="round" />
+              <line x1="6" y1="7.5" x2="21" y2="15.5" stroke={zwiftGradeTextColor(gradePct)} strokeWidth="2.2" strokeLinecap="round" />
+              <polyline points="19.6,11.2 21.8,15.8 16.5,16.5" fill="none" stroke={zwiftGradeTextColor(gradePct)} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </>
+          ) : (
+            <>
+              <rect x="2" y="14" width="24" height="5" rx="1" fill="rgba(255,255,255,0.22)" stroke="rgba(255,255,255,0.75)" strokeWidth="1.3" />
+              <line x1="6" y1="9" x2="21" y2="9" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" />
+              <polyline points="17,5.5 21.5,9 17,12.5" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </>
+          )}
         </svg>
+        <div
+          className="flex items-baseline leading-none font-black tabular-nums"
+          style={{ fontSize: `${gradeFontPx}px` }}
+        >
+          <span style={{ color: zwiftGradeTextColor(gradePct) }}>{roundedGrade}</span>
+          <span className="ml-0.5 text-[0.65em] font-bold text-white/90">%</span>
+        </div>
       </div>
 
-      {/* 下部 コース全体の高低差プロファイル + 断面上の現在地マーカー + 標高表示 ("21m") */}
+      {/* 下部 コース全体の高低差プロファイル（オプション） + 標高表示 ("21m") */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16">
-        <svg
-          viewBox={`0 0 ${elevationProfile.w} ${elevationProfile.h}`}
-          preserveAspectRatio="none"
-          className="absolute inset-x-0 bottom-0 h-12 w-full"
-        >
+        {showElevationProfile && (
+          <>
+            <svg
+              viewBox={`0 0 ${elevationProfile.w} ${elevationProfile.h}`}
+              preserveAspectRatio="none"
+              className="absolute inset-x-0 bottom-0 h-12 w-full"
+            >
           <defs>
             <clipPath id="elev-completed-clip">
               <rect x="0" y="0" width={elevationProfile.curX} height={elevationProfile.h} />
@@ -952,16 +1073,62 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
               <div className="h-10 w-[3px] bg-white/95 shadow" />
             </div>
           ))}
+          </>
+        )}
 
-        {/* 右下 標高テキスト ("21m") + 赤ピン */}
-        <div className="absolute right-2.5 bottom-2 flex items-end gap-1">
-          <span className="text-[1.65em] leading-none font-extrabold tracking-tight text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]">
-            {altitudeM}
-            <span className="ml-0.5 text-[0.75em] font-bold">m</span>
-          </span>
-          <svg viewBox="0 0 24 24" className="h-8 w-8 -mb-1 text-red-500 drop-shadow" fill="currentColor">
-            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" />
+        {/* 断面プロファイル ホバー時の標高・距離ツールチップ＆インタラクション層 */}
+        {showElevationProfile && (
+          <div
+            className="no-widget-drag pointer-events-auto absolute inset-x-0 bottom-0 h-12 w-full cursor-crosshair"
+            onMouseMove={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect()
+              if (rect.width > 0) {
+                setHoverRatio(Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)))
+              }
+            }}
+            onMouseLeave={() => setHoverRatio(null)}
+          >
+            {hoveredProfileInfo && (
+              <>
+                <div
+                  className="pointer-events-none absolute top-0 bottom-0 w-px bg-white/75"
+                  style={{ left: `${hoveredProfileInfo.xPct}%` }}
+                />
+                <div
+                  className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-slate-900 bg-white shadow"
+                  style={{
+                    left: `${hoveredProfileInfo.xPct}%`,
+                    top: `${hoveredProfileInfo.yPct}%`
+                  }}
+                />
+                <div
+                  className="pointer-events-none absolute -top-6 -translate-x-1/2 rounded bg-black/85 px-1.5 py-0.5 text-[0.72em] font-bold whitespace-nowrap text-white shadow-md backdrop-blur-sm tabular-nums"
+                  style={{
+                    left: `${Math.min(86, Math.max(14, hoveredProfileInfo.xPct))}%`
+                  }}
+                >
+                  {hoveredProfileInfo.altM} m
+                  {hoveredProfileInfo.distKm !== null ? ` · ${hoveredProfileInfo.distKm} km` : ''}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* 右下 標高テキスト ("21m") + 山アイコン */}
+        <div className="pointer-events-none absolute right-2.5 bottom-2 flex items-center gap-1">
+          <svg
+            viewBox="0 0 24 24"
+            className="h-5 w-5 text-white/90 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d="M14 6l-3.75 5 2.85 3.8-1.6 1.2C9.81 13.75 7 10 7 10l-6 8h22L14 6z" />
           </svg>
+          <span className="text-[1.45em] leading-none font-extrabold tracking-tight text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] tabular-nums">
+            {altitudeM}
+            <span className="ml-0.5 text-[0.7em] font-bold">m</span>
+          </span>
         </div>
       </div>
     </div>

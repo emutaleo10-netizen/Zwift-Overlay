@@ -10,14 +10,15 @@ interface MetricWidgetProps extends WidgetProps {
 /** 単一の数値を大きく表示する汎用ウィジェット */
 export function MetricWidget({ config, label, value, unit, accent }: MetricWidgetProps): React.JSX.Element {
   const empty = value === '--'
+  const displayLabel = config.customLabel?.trim() || label
   return (
     <WidgetShell config={config} accent={accent}>
       <div className="flex h-full flex-col justify-center pr-[6%] pl-[9%]">
         <div
-          className="font-semibold tracking-widest text-white/70 uppercase"
+          className="font-semibold tracking-wider text-white/75"
           style={{ fontSize: scaledFont(config, 17, 8) }}
         >
-          {label}
+          {displayLabel}
         </div>
         <div className="flex items-baseline gap-[0.15em] leading-none">
           <span

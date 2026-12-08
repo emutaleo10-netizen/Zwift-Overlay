@@ -1,5 +1,5 @@
-import { DEFAULT_SETTINGS, DEFAULT_WIDGETS, LIMITS, WIDGET_TYPES } from './defaults'
-import type { AppSettings, SettingsPatch, WidgetConfig, WidgetType } from './types/settings'
+import { ALL_RIDE_STAT_KEYS, DEFAULT_RIDE_STATS_ITEMS, DEFAULT_SETTINGS, DEFAULT_WIDGETS, LIMITS, WIDGET_TYPES } from './defaults'
+import type { AppSettings, RideStatKey, SettingsPatch, WidgetConfig, WidgetType } from './types/settings'
 
 type Obj = Record<string, unknown>
 
@@ -17,6 +17,7 @@ function str(v: unknown, fallback: string): string {
 
 function sanitizeWidget(raw: unknown, fallback: WidgetConfig): WidgetConfig {
   const r = isObj(raw) ? raw : {}
+  const customLabel = typeof r.customLabel === 'string' ? r.customLabel.slice(0, 40) : fallback.customLabel
   return {
     id: fallback.id,
     type: fallback.type,
@@ -26,7 +27,8 @@ function sanitizeWidget(raw: unknown, fallback: WidgetConfig): WidgetConfig {
     width: Math.round(num(r.width, fallback.width, LIMITS.widgetMinWidth)),
     height: Math.round(num(r.height, fallback.height, LIMITS.widgetMinHeight)),
     bgOpacity: num(r.bgOpacity, fallback.bgOpacity, LIMITS.bgOpacity[0], LIMITS.bgOpacity[1]),
-    fontScale: num(r.fontScale, fallback.fontScale, LIMITS.fontScale[0], LIMITS.fontScale[1])
+    fontScale: num(r.fontScale, fallback.fontScale, LIMITS.fontScale[0], LIMITS.fontScale[1]),
+    ...(customLabel ? { customLabel } : {})
   }
 }
 
@@ -64,6 +66,35 @@ export function normalizeSettings(raw: unknown): AppSettings {
     overlay: {
       language:
         overlay.language === 'en' || overlay.language === 'ja' ? overlay.language : (d.overlay.language ?? 'ja'),
+      fontFamily:
+        overlay.fontFamily === 'default' ||
+        overlay.fontFamily === 'helvetica' ||
+        overlay.fontFamily === 'sans' ||
+        overlay.fontFamily === 'mono' ||
+        overlay.fontFamily === 'serif'
+          ? overlay.fontFamily
+          : (d.overlay.fontFamily ?? 'default'),
+      rideStatsItems: Array.isArray(overlay.rideStatsItems)
+        ? Array.from(
+            new Set(
+              overlay.rideStatsItems.filter((k): k is RideStatKey =>
+                (ALL_RIDE_STAT_KEYS as readonly string[]).includes(String(k))
+              )
+            )
+          )
+        : [...(d.overlay.rideStatsItems ?? DEFAULT_RIDE_STATS_ITEMS)],
+      rideStatsLabels: (() => {
+        const out: Partial<Record<RideStatKey, string>> = {}
+        if (isObj(overlay.rideStatsLabels)) {
+          for (const k of ALL_RIDE_STAT_KEYS) {
+            const v = overlay.rideStatsLabels[k]
+            if (typeof v === 'string' && v.trim().length > 0) {
+              out[k] = v.slice(0, 32)
+            }
+          }
+        }
+        return out
+      })(),
       displayId: typeof overlay.displayId === 'number' ? overlay.displayId : null,
       gridSize: Math.round(num(overlay.gridSize, d.overlay.gridSize, ...LIMITS.gridSize)),
       layoutBase: {
@@ -81,6 +112,10 @@ export function normalizeSettings(raw: unknown): AppSettings {
         overlay.mapTrailMode === 'off'
           ? overlay.mapTrailMode
           : (d.overlay.mapTrailMode ?? 'full'),
+      showElevationProfile:
+        typeof overlay.showElevationProfile === 'boolean'
+          ? overlay.showElevationProfile
+          : (d.overlay.showElevationProfile ?? true),
       autoCloseWithZwift:
         typeof overlay.autoCloseWithZwift === 'boolean'
           ? overlay.autoCloseWithZwift

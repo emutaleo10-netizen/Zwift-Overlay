@@ -6,6 +6,7 @@ import { findActiveRouteProfile } from '@shared/zwiftRoutes'
 import { debugLog } from '../../../debugLogger'
 import type { DataSource, DataSourceContext, Unsubscribe } from '../../DataSource'
 import { Emitter } from '../../DataSource'
+import { findLocalWorkoutByName, type ParsedWorkout } from '../../workoutParser'
 import { detectZwiftDataDir, parseZwiftLogLine, resolveZwiftLogPath } from '../zwiftLog/ZwiftLogDataSource'
 import {
   type AthleteProfileLite,
@@ -163,6 +164,8 @@ export class ZwiftApiDataSource implements DataSource {
   private rawTrail: { x: number; y: number; alt: number; ts: number }[] = []
   /** 自車の道路進行履歴（同一道路上の後続ライダーとの正確な実測タイムギャップ算出用） */
   private selfRoadCheckpoints: { ts: number; roadId: number; reverse: boolean; completion: number; x: number; y: number }[] = []
+  /** Log.txt + ローカル .zwo から自動検出した実行中ワークアウト */
+  private activeWorkout: { parsed: ParsedWorkout | null; name: string; startedAtMs: number; started: boolean; completed: boolean } | null = null
 
   constructor(
     private readonly opts: ZwiftApiOptions,
@@ -185,6 +188,7 @@ export class ZwiftApiDataSource implements DataSource {
     this.lastState = null
     this.hasActiveSession = false
     this.initialObservedState = null
+    this.activeWorkout = null
     this.liveNearbyStates.clear()
     this.dropInPlayers = []
 
@@ -196,8 +200,11 @@ export class ZwiftApiDataSource implements DataSource {
 
     try {
       if (fs.existsSync(this.logPath)) {
-        // 前回ライドのログ行を誤読しないよう、現在ファイル末尾から監視を開始する
-        this.logOffset = fs.statSync(this.logPath).size
+        const size = fs.statSync(this.logPath).size
+        // 起動時点で既にワークアウト実行中だった場合に対応するため、直近 64KB だけワークアウト状態をスキャン
+        this.detectOngoingWorkoutFromTail(size)
+        // 前回ライドのルート名・勾配ログを誤読しないよう、通常監視は現在ファイル末尾から開始する
+        this.logOffset = size
       }
     } catch {
       this.logOffset = 0
@@ -494,12 +501,98 @@ export class ZwiftApiDataSource implements DataSource {
           // Log.txt の worldPos はカメラ座標であり自車 PlayerState 座標とズレて矢印反転の原因になるため上書きしない
           const rm = /on route:\s*"([^"]+)"|Setting Route:\s*(.+)$/i.exec(line)
           if (rm) this.routeName = (rm[1] || rm[2] || '').trim()
+          this.parseWorkoutLogLine(line)
         }
       } finally {
         fs.closeSync(fd)
       }
     } catch {
       // ignore
+    }
+  }
+
+  private detectOngoingWorkoutFromTail(fileSize: number): void {
+    try {
+      const len = Math.min(65536, fileSize)
+      if (len <= 0) return
+      const buf = Buffer.alloc(len)
+      const fd = fs.openSync(this.logPath, 'r')
+      try {
+        const read = fs.readSync(fd, buf, 0, len, fileSize - len)
+        const lines = buf.subarray(0, read).toString('utf8').split(/\r?\n/)
+        let lastStartedName: string | null = null
+        let hasStartedInGame = false
+        let endedAfterStart = false
+        for (const line of lines) {
+          const startM = /WorkoutDatabase::SetActiveWorkout\((.+)\)/i.exec(line)
+          if (startM) {
+            lastStartedName = startM[1].trim()
+            hasStartedInGame = false
+            endedAfterStart = false
+          } else if (/Starting Workout\./i.test(line)) {
+            hasStartedInGame = true
+          } else if (/COMPLETED_WORKOUT|WORKOUT_ABANDONED|EndCurrentActivity|DeleteCurrentActivity/i.test(line)) {
+            endedAfterStart = true
+          }
+        }
+        if (lastStartedName && !endedAfterStart) {
+          const parsed = findLocalWorkoutByName(lastStartedName, this.zwiftDir)
+          this.activeWorkout = {
+            parsed,
+            name: parsed?.name ?? lastStartedName,
+            startedAtMs: Date.now(),
+            started: hasStartedInGame,
+            completed: false
+          }
+          debugLog.info(
+            'ZwiftAPI',
+            parsed
+              ? `Resumed ongoing workout from log: "${parsed.name}" (${parsed.blocks.length} blocks)`
+              : `Resumed ongoing official workout from log: "${lastStartedName}" (no local .zwo)`
+          )
+        }
+      } finally {
+        fs.closeSync(fd)
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  private parseWorkoutLogLine(line: string): void {
+    const startM = /WorkoutDatabase::SetActiveWorkout\((.+)\)/i.exec(line)
+    if (startM) {
+      const woName = startM[1].trim()
+      const parsed = findLocalWorkoutByName(woName, this.zwiftDir)
+      this.activeWorkout = {
+        parsed,
+        name: parsed?.name ?? woName,
+        startedAtMs: Date.now(),
+        started: false,
+        completed: false
+      }
+      if (parsed) {
+        debugLog.info('ZwiftAPI', `Selected workout: "${parsed.name}" (${parsed.blocks.length} blocks, ${parsed.totalDurationSec}s)`)
+      } else {
+        debugLog.info('ZwiftAPI', `Selected official workout ("${woName}") - no local .zwo found`)
+      }
+      return
+    }
+    if (/Starting Workout\./i.test(line) && this.activeWorkout) {
+      this.activeWorkout.started = true
+      this.activeWorkout.startedAtMs = Date.now()
+      this.activeWorkout.completed = false
+      debugLog.info('ZwiftAPI', `Workout timer started: "${this.activeWorkout.name}"`)
+      return
+    }
+    if (/WORKOUT_ABANDONED|DeleteCurrentActivity/i.test(line) && this.activeWorkout) {
+      debugLog.info('ZwiftAPI', `Workout abandoned: "${this.activeWorkout.name}"`)
+      this.activeWorkout = null
+      return
+    }
+    if (/COMPLETED_WORKOUT|EndCurrentActivity/i.test(line) && this.activeWorkout) {
+      this.activeWorkout.completed = true
+      debugLog.info('ZwiftAPI', `Workout completed: "${this.activeWorkout.name}"`)
     }
   }
 
@@ -1053,7 +1146,22 @@ export class ZwiftApiDataSource implements DataSource {
           behindCount,
           nodes
         }
-      }
+      },
+      workout:
+        this.activeWorkout && this.activeWorkout.parsed
+          ? {
+              name: this.activeWorkout.parsed.name,
+              totalDurationSec: this.activeWorkout.parsed.totalDurationSec,
+              elapsedSec: this.activeWorkout.started
+                ? Math.min(
+                    this.activeWorkout.parsed.totalDurationSec,
+                    Math.max(0, Math.round((now - this.activeWorkout.startedAtMs) / 1000))
+                  )
+                : 0,
+              blocks: this.activeWorkout.parsed.blocks,
+              completed: this.activeWorkout.completed
+            }
+          : null
     })
   }
 }
