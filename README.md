@@ -1,11 +1,11 @@
-# Zwift Overlay (v0.1.3)
+# ZOverlay (v0.1.4)
 
 English | [日本語](README.ja.md)
 
 A customizable real-time HUD overlay for Zwift on Windows with built-in English / Japanese UI language switching.
 Built with Electron, TypeScript, React, and Tailwind CSS, it displays Best Effort power, Normalized Power (NP), a W'bal tachometer, Mind the Gap pack time gaps, and an interactive map with full-course elevation profiles right on top of Zwift.
 
-![Zwift Overlay In-Ride HUD](docs/images/ride_hud.jpg)
+![ZOverlay In-Ride HUD](docs/images/zoverlay_promo_en.png)
 
 ---
 
@@ -56,17 +56,17 @@ Built with Electron, TypeScript, React, and Tailwind CSS, it displays Best Effor
 
 ### Option 1: Windows Installer (Recommended)
 
-1. Download `Zwift-Overlay-Setup-0.1.3.exe` from the Releases page.
+1. Download `ZOverlay-Setup-0.1.4.exe` from the Releases page.
 2. Run the installer and follow the setup wizard.
-3. Launch Zwift Overlay from the Start Menu or Desktop shortcut.
+3. Launch ZOverlay from the Start Menu or Desktop shortcut.
 
 ### Option 2: Build from Source
 
 Requires Node.js 20+.
 
 ```powershell
-git clone https://github.com/<your-username>/zwift-overlay.git
-cd zwift-overlay
+git clone https://github.com/emutaleo10-netizen/ZOverlay.git
+cd ZOverlay
 npm install
 npm run dev
 ```
@@ -85,7 +85,7 @@ npm run dist
 In Zwift settings, make sure Screen Mode is set to Windowed or Borderless Windowed.
 
 ### 2. Configure Live Telemetry
-Right-click the Zwift Overlay icon in the Windows system tray and choose Open Settings (or press `Ctrl+Alt+S`), then open the Data Source / Ride section:
+Right-click the ZOverlay icon in the Windows system tray and choose Open Settings (or press `Ctrl+Alt+S`), then open the Data Source / Ride section:
 
 - Zwift Live Telemetry (Relay API / Zero Latency)
   - Enter the email and password of a free secondary (monitor) Zwift account (no paid subscription is required; using your main riding account may trigger Zwift's single-login disconnect).
@@ -118,5 +118,5 @@ All shortcuts can be customized in Settings.
 
 ## Disclaimer & License
 
-- This project is unofficial open-source software and is not affiliated with Zwift, Inc.
+- ZOverlay is unofficial open-source software and is not affiliated with, endorsed by, or sponsored by Zwift, Inc. Zwift is a registered trademark of Zwift, Inc.
 - License: [MIT License](LICENSE)

@@ -149,7 +149,7 @@ export interface AppStrings {
 }
 
 const JA: AppStrings = {
-  settingsWindowTitle: 'Zwift Overlay 設定',
+  settingsWindowTitle: 'ZOverlay 設定',
   settingsHeaderSuffix: '設定',
   loading: '読み込み中…',
   statusText: {
@@ -188,7 +188,7 @@ const JA: AppStrings = {
     workoutGraph: 'ワークアウト & パワー/心拍グラフ'
   },
   tray: {
-    tooltip: 'Zwift Overlay (バックグラウンド待機中 / クリックで設定)',
+    tooltip: 'ZOverlay (バックグラウンド待機中 / クリックで設定)',
     hideOverlay: 'オーバーレイを隠す（待機状態にする）',
     showOverlay: 'オーバーレイを表示する',
     enterEditMode: '編集モードにする',
@@ -199,7 +199,7 @@ const JA: AppStrings = {
     quit: '終了'
   },
   watcher: {
-    message: 'Zwift の起動を検出しました。\nZwift Overlay を起動（表示）しますか？',
+    message: 'Zwift の起動を検出しました。\nZOverlay を起動（表示）しますか？',
     detail:
       '「起動する」を選ぶとオーバーレイを表示して Zwift への接続を開始します。\n（Zwift 終了時にはオーバーレイも自動的にオフになります）',
     btnLaunch: '起動する（はい）',
@@ -339,7 +339,7 @@ const JA: AppStrings = {
 }
 
 const EN: AppStrings = {
-  settingsWindowTitle: 'Zwift Overlay Settings',
+  settingsWindowTitle: 'ZOverlay Settings',
   settingsHeaderSuffix: 'Settings',
   loading: 'Loading…',
   statusText: {
@@ -378,7 +378,7 @@ const EN: AppStrings = {
     workoutGraph: 'Workout & Power/HR Graph'
   },
   tray: {
-    tooltip: 'Zwift Overlay (Running in background / Click for Settings)',
+    tooltip: 'ZOverlay (Running in background / Click for Settings)',
     hideOverlay: 'Hide Overlay (Standby)',
     showOverlay: 'Show Overlay',
     enterEditMode: 'Enter Edit Mode',
@@ -389,7 +389,7 @@ const EN: AppStrings = {
     quit: 'Quit'
   },
   watcher: {
-    message: 'Zwift has been detected.\nWould you like to launch Zwift Overlay?',
+    message: 'Zwift has been detected.\nWould you like to launch ZOverlay?',
     detail:
       'Selecting "Launch" will show the HUD overlay and start connecting to Zwift.\n(The overlay will automatically hide when Zwift closes.)',
     btnLaunch: 'Launch (Yes)',

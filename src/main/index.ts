@@ -38,7 +38,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 async function main(): Promise<void> {
-  app.setAppUserModelId('com.zwiftoverlay.app')
+  app.setAppUserModelId('com.zoverlay.app')
   const icon = createAppIcon()
 
   const settings = new SettingsStore()

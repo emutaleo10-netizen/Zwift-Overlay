@@ -58,6 +58,8 @@ export class MetricsEngine {
   private powerHistory: PowerPoint[] = []
   private last: RawSample | null = null
   private lastDistance: number | null = null
+  private lastRideElapsedSec: number | null = null
+  private rideStarted = false
   private rideStartTs: number | null = null
   private lapIndex = 1
   private lap: LapAccumulator | null = null
@@ -96,12 +98,47 @@ export class MetricsEngine {
     // 同日の2回目以降のライドを自動検知して前回ライドの Best Effort / NP / ラップ等をリセット
     const isNewRideByDistance =
       s.distance != null && this.lastDistance != null && s.distance + 100 < this.lastDistance
+    const isNewRideByElapsed =
+      s.rideElapsedSec != null && this.lastRideElapsedSec != null && s.rideElapsedSec + 5 < this.lastRideElapsedSec
     const isNewRideByGap = this.last != null && s.timestamp - this.last.timestamp >= 300_000
-    if (isNewRideByDistance || isNewRideByGap) {
+    if (isNewRideByDistance || isNewRideByElapsed || isNewRideByGap) {
       this.reset()
     }
     if (s.distance != null) {
       this.lastDistance = s.distance
+    }
+
+    // Zwift 本体のライド経過秒数 (ET) が提供されている場合、ワールド入場後のライド開始前待機時間
+    // (ET === 0 かつ未走行) は NP / Avg / TSS / Best Effort の積算から除外する
+    if (s.rideElapsedSec != null) {
+      const startedNow =
+        this.rideStarted || s.rideElapsedSec > 0 || ((s.power ?? 0) > 0 && (s.distance ?? 0) > 0)
+      if (!startedNow) {
+        this.last = s
+        this.lastRideElapsedSec = s.rideElapsedSec
+        return
+      }
+      if (!this.rideStarted) {
+        this.rideStarted = true
+        this.rideStartTs = s.timestamp
+        this.lap = newAcc(s.timestamp)
+        // ライド開始前の待機サンプルとの差分を加算しないため、開始瞬間を基準点にする
+        this.last = null
+      }
+    } else if (!this.rideStarted) {
+      this.rideStarted = true
+    }
+
+    // Zwift 一時停止（ET が進まず、パワー 0W・速度ほぼ 0）の間は経過時間・NP・TSS を積算しない
+    const isPaused =
+      s.rideElapsedSec != null &&
+      this.lastRideElapsedSec != null &&
+      s.rideElapsedSec <= this.lastRideElapsedSec &&
+      (s.power ?? 0) === 0 &&
+      (s.speed ?? 0) < 0.5
+
+    if (s.rideElapsedSec != null) {
+      this.lastRideElapsedSec = s.rideElapsedSec
     }
 
     if (this.rideStartTs === null) this.rideStartTs = s.timestamp
@@ -114,7 +151,7 @@ export class MetricsEngine {
     }
 
     let dtPower = 0
-    if (this.last) {
+    if (this.last && !isPaused) {
       const dt = Math.min(s.timestamp - this.last.timestamp, s.timestamp - this.lap.startTs, this.maxGapMs)
       if (dt > 0) {
         accumulate(this.lap, s, dt)
@@ -130,7 +167,7 @@ export class MetricsEngine {
 
     this.last = s
 
-    if (s.power != null) {
+    if (s.power != null && !isPaused) {
       // 2秒ごとにパワー＆心拍履歴を記録（ワークアウトグラフ重ね描き用）
       if (s.timestamp - this.lastHistoryTs >= 2000) {
         this.lastHistoryTs = s.timestamp
@@ -207,6 +244,8 @@ export class MetricsEngine {
     this.powerHistory = []
     this.last = null
     this.lastDistance = null
+    this.lastRideElapsedSec = null
+    this.rideStarted = false
     this.rideStartTs = null
     this.lapIndex = 1
     this.lap = null
@@ -243,7 +282,14 @@ export class MetricsEngine {
     const normalizedPower = this.npDur > 0 ? Math.pow(this.npSum4 / this.npDur, 0.25) : null
     const avgPower = this.ridePowerDur > 0 ? this.ridePowerSum / this.ridePowerDur : null
     const avgWkg = avgPower != null && weightKg > 0 ? avgPower / weightKg : null
-    const rideElapsedMs = this.rideStartTs === null ? 0 : Math.max(0, endTs - this.rideStartTs)
+    const rideElapsedMs =
+      this.lastRideElapsedSec != null
+        ? this.rideStarted
+          ? this.lastRideElapsedSec * 1000
+          : 0
+        : this.rideStartTs === null
+          ? 0
+          : Math.max(0, endTs - this.rideStartTs)
     // Coggan 標準 TSS = (sec * NP * (NP / FTP)) / (FTP * 3600) * 100
     const tss =
       normalizedPower != null && ftp > 0 && this.powerElapsedMs > 0

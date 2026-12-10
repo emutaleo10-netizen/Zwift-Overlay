@@ -141,6 +141,7 @@ export class ZwiftApiDataSource implements DataSource {
   private targetPlayerId = 0
   private latestGradePct = 0
   private routeName = ''
+  private uTurnCount = 0
   private zwiftDir: string
   private logPath: string
   private logOffset = 0
@@ -185,6 +186,7 @@ export class ZwiftApiDataSource implements DataSource {
     // 同日の前回ライド情報を引き継がないよう、起動時はルート名・勾配・状態・トレイルをすべて初期化
     this.latestGradePct = 0
     this.routeName = ''
+    this.uTurnCount = 0
     this.lastState = null
     this.hasActiveSession = false
     this.initialObservedState = null
@@ -366,13 +368,15 @@ export class ZwiftApiDataSource implements DataSource {
     }
 
     if (this.lastState) {
-      // ワールド変更、距離リセット（新ライド開始）、または 250m 以上の瞬間移動（テレポート）を検出したら軌跡をリセット
+      // ワールド変更、距離/経過時間リセット（新ライド開始）、または 250m 以上の瞬間移動（テレポート）を検出
       const courseChanged =
         state.courseId !== undefined &&
         this.lastState.courseId !== undefined &&
         state.courseId !== this.lastState.courseId
       const distanceReset =
         this.lastState.distanceM > 50 && state.distanceM < this.lastState.distanceM - 20
+      const elapsedReset =
+        this.lastState.elapsedSec > 10 && state.elapsedSec < this.lastState.elapsedSec - 5
       const teleported =
         state.x !== undefined &&
         state.y !== undefined &&
@@ -380,13 +384,21 @@ export class ZwiftApiDataSource implements DataSource {
         this.lastState.y !== undefined &&
         Math.hypot(state.x - this.lastState.x, state.y - this.lastState.y) > 25000
 
-      if (courseChanged || distanceReset || teleported) {
+      const isNewRide = courseChanged || distanceReset || elapsedReset
+      if (isNewRide || teleported) {
         debugLog.info(
           'ZwiftAPI',
-          `Resetting map trail (courseChanged=${courseChanged}, distanceReset=${distanceReset}, teleported=${teleported})`
+          `Resetting map trail (courseChanged=${courseChanged}, distanceReset=${distanceReset}, elapsedReset=${elapsedReset}, teleported=${teleported})`
         )
         this.rawTrail = []
         this.selfRoadCheckpoints = []
+        if (isNewRide) {
+          // Zwift アプリを閉じずに複数ライドした際、前回のコース名やワークアウトが残留しないよう即時クリア
+          this.routeName = ''
+          this.latestGradePct = 0
+          this.activeWorkout = null
+          this.uTurnCount = 0
+        }
       } else if (
         this.lastState.worldTime !== undefined &&
         state.worldTime !== undefined &&
@@ -395,6 +407,16 @@ export class ZwiftApiDataSource implements DataSource {
       ) {
         // UDPストリームより古いRESTポーリング結果が遅れて届いた場合は無視（座標逆行による矢印180度反転を防止）
         return
+      } else if (
+        state.roadId !== undefined &&
+        this.lastState.roadId === state.roadId &&
+        state.reverse !== undefined &&
+        this.lastState.reverse !== undefined &&
+        state.reverse !== this.lastState.reverse
+      ) {
+        // 同一道路上で Zwift 本体の reverse フラグが反転（＝本物のマニュアル Uターン）
+        this.uTurnCount += 1
+        debugLog.info('ZwiftAPI', `Manual U-turn detected on roadId=${state.roadId} (count=${this.uTurnCount})`)
       }
     }
 
@@ -501,6 +523,10 @@ export class ZwiftApiDataSource implements DataSource {
           // Log.txt の worldPos はカメラ座標であり自車 PlayerState 座標とズレて矢印反転の原因になるため上書きしない
           const rm = /on route:\s*"([^"]+)"|Setting Route:\s*(.+)$/i.exec(line)
           if (rm) this.routeName = (rm[1] || rm[2] || '').trim()
+          if (/EndCurrentActivity|DeleteCurrentActivity/i.test(line)) {
+            this.routeName = ''
+            this.latestGradePct = 0
+          }
           this.parseWorkoutLogLine(line)
         }
       } finally {
@@ -1125,6 +1151,7 @@ export class ZwiftApiDataSource implements DataSource {
       cadence: state.cadenceRpm,
       speed: state.speedMs,
       distance: state.distanceM,
+      rideElapsedSec: state.elapsedSec,
       world: {
         routeProgress: pos.progress,
         x: projected.normSelfX,
@@ -1140,6 +1167,7 @@ export class ZwiftApiDataSource implements DataSource {
         entities: projected.entities,
         trail: projected.trail,
         worldName: this.routeName || matchedRoute?.name || undefined,
+        uTurnCount: this.uTurnCount,
         groups: {
           totalAthletes,
           aheadCount,

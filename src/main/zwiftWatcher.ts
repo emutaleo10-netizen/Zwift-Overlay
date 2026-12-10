@@ -6,7 +6,7 @@ import { getStrings } from '@shared/i18n'
 import type { AppLanguage, ZwiftLaunchBehavior } from '@shared/types/settings'
 import { debugLog } from './debugLogger'
 
-const STARTUP_LNK_NAME = 'Zwift Overlay.lnk'
+const STARTUP_LNK_NAME = 'ZOverlay.lnk'
 
 function getStartupShortcutPath(): string {
   return path.join(
@@ -42,7 +42,7 @@ export function syncWindowsShortcuts(runAtLogin: boolean): void {
         target,
         args: baseArgs,
         cwd: appPath,
-        description: 'Zwift Overlay HUD'
+        description: 'ZOverlay HUD'
       })
       debugLog.info('Shortcut', `Created Desktop shortcut: ${desktopLnk}`)
     }
@@ -53,7 +53,7 @@ export function syncWindowsShortcuts(runAtLogin: boolean): void {
         target,
         args: trayArgs,
         cwd: appPath,
-        description: 'Zwift Overlay Background Watcher'
+        description: 'ZOverlay Background Watcher'
       })
       debugLog.info('Shortcut', `Synced Startup shortcut: ${startupLnk}`)
     } else if (fs.existsSync(startupLnk)) {
@@ -104,7 +104,7 @@ export interface ZwiftWatcherCallbacks {
 
 /**
  * バックグラウンドで Zwift 本体 (ZwiftApp.exe) の起動・終了を監視するウォッチャー。
- * - ZwiftApp.exe が起動したときに「Zwift Overlay を起動しますか？」と確認ダイアログ（または自動表示）を出す。
+ * - ZwiftApp.exe が起動したときに「ZOverlay を起動しますか？」と確認ダイアログ（または自動表示）を出す。
  * - ZwiftApp.exe が終了したときにオーバーレイも自動的にオフ（非表示 / 待機状態）にする。
  */
 export class ZwiftProcessWatcher {
@@ -216,7 +216,7 @@ export class ZwiftProcessWatcher {
       const t = getStrings(this.cb.getLanguage()).watcher
       const res = await dialog.showMessageBox(promptWin, {
         type: 'question',
-        title: 'Zwift Overlay',
+        title: 'ZOverlay',
         message: t.message,
         detail: t.detail,
         buttons: [t.btnLaunch, t.btnDecline, t.btnAlwaysAuto],

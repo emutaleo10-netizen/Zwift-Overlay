@@ -80,6 +80,8 @@ export interface WorldState {
   trail?: TrailPoint[]
   /** ワールド名やルート名 */
   worldName?: string
+  /** 同一道路上でマニュアル Uターンを検知した累積回数 */
+  uTurnCount?: number
 }
 
 export interface WorkoutBlock {
@@ -121,6 +123,8 @@ export interface RawSample {
   speed?: number
   /** m（累積） */
   distance?: number
+  /** Zwift 本体が計測しているライド経過秒数 (ET)。ライド開始前の待機中は 0 */
+  rideElapsedSec?: number
   /** ワールド座標・集団・勾配情報 */
   world?: WorldState
   /** 実行中のワークアウト情報（Log.txt + .zwo 自動検出） */

@@ -22,7 +22,7 @@ export function SettingsApp(): React.JSX.Element {
     <div className="h-full overflow-y-auto">
       <header className="sticky top-0 z-10 flex items-center justify-between border-b border-white/10 bg-[#0b0f17]/90 px-8 py-4 backdrop-blur">
         <h1 className="text-lg font-bold text-white">
-          Zwift Overlay <span className="font-normal text-white/40">{t.settingsHeaderSuffix}</span>
+          ZOverlay <span className="font-normal text-white/40">{t.settingsHeaderSuffix}</span>
         </h1>
         <div className="flex items-center gap-1 rounded-lg border border-white/15 bg-black/40 p-1 text-xs">
           <button

@@ -33,7 +33,7 @@ export function createOverlayWindow(display: Display): BrowserWindow {
     skipTaskbar: true,
     focusable: false,
     alwaysOnTop: true,
-    title: 'Zwift Overlay',
+    title: 'ZOverlay',
     webPreferences: {
       preload: PRELOAD_PATH,
       contextIsolation: true,

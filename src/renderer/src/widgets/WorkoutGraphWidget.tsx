@@ -203,19 +203,6 @@ export function WorkoutGraphWidget({ config, metrics, settings }: WidgetProps): 
                   vectorEffect="non-scaling-stroke"
                 />
               )}
-
-              {/* ワークアウト現在位置のオレンジ縦ライン */}
-              {graph.curX !== null && (
-                <line
-                  x1={graph.curX}
-                  y1={PAD_T}
-                  x2={graph.curX}
-                  y2={PAD_T + PLOT_H}
-                  stroke="#f97316"
-                  strokeWidth="2.6"
-                  vectorEffect="non-scaling-stroke"
-                />
-              )}
             </svg>
           </div>
         </div>

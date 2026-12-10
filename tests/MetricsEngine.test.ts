@@ -173,4 +173,33 @@ describe('MetricsEngine', () => {
     expect(sNew.power5s).toBeNull()
     expect(sNew.normalizedPower).toBeNull()
   })
+
+  it('ワールド入場後のライド開始前待機 (rideElapsedSec=0) を除外して NP / Avg / TSS を正確に計算する', () => {
+    const e = new MetricsEngine(() => ({ ftp: 250, weightKg: 70 }))
+    // 20分間 (1200秒) スタート前で待機（ET = 0, power = 0）
+    for (let i = 0; i < 1200; i++) {
+      e.ingest({ timestamp: T0 + i * 1000, power: 0, distance: 0, rideElapsedSec: 0 })
+    }
+    const sWait = e.snapshot(T0 + 1199_000)
+    expect(sWait.rideElapsedMs).toBe(0)
+    expect(sWait.avgPower).toBeNull()
+    expect(sWait.normalizedPower).toBeNull()
+    expect(sWait.tss).toBeNull()
+
+    // その後 60分間 (3600秒) 250W (= FTP 100%) で一定走行 → NP = 250W, Avg = 250W, TSS = 100
+    const rideStart = T0 + 1200_000
+    for (let i = 0; i <= 3600; i++) {
+      e.ingest({
+        timestamp: rideStart + i * 1000,
+        power: 250,
+        distance: i * 10,
+        speed: 10,
+        rideElapsedSec: i + 1
+      })
+    }
+    const sEnd = e.snapshot(rideStart + 3600_000)
+    expect(sEnd.avgPower).toBeCloseTo(250, 1)
+    expect(sEnd.normalizedPower).toBeCloseTo(250, 1)
+    expect(sEnd.tss).toBeCloseTo(100, 0)
+  })
 })

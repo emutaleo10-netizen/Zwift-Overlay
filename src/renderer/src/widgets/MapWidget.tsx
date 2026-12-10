@@ -138,17 +138,17 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
     baseKey: string
     overrideRoute: ZwiftRouteProfile | null
     hasBeenOnBaseRoute: boolean
-    uTurnStreak: number
     offRouteStreak: number
     lastDistanceM?: number
     lastManualReloadTick: number
+    lastUTurnCount: number
   }>({
     baseKey: '',
     overrideRoute: null,
     hasBeenOnBaseRoute: false,
-    uTurnStreak: 0,
     offRouteStreak: 0,
-    lastManualReloadTick: 0
+    lastManualReloadTick: 0,
+    lastUTurnCount: 0
   })
 
   // 実走行軌跡から地図上の進行方向角度（度）と単位ベクトルを安定算出
@@ -209,8 +209,8 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
       tracker.baseKey = baseKey
       tracker.overrideRoute = null
       tracker.hasBeenOnBaseRoute = false
-      tracker.uTurnStreak = 0
       tracker.offRouteStreak = 0
+      tracker.lastUTurnCount = world?.uTurnCount ?? 0
     }
     tracker.lastDistanceM = world?.distanceM
 
@@ -221,7 +221,7 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
 
     const dirX = travelDirRef.current?.dx
     const dirY = travelDirRef.current?.dy
-    const { minDist, minAlignedDist } = distanceToRoute(currentRoute, selfX, selfY, dirX, dirY)
+    const { minDist } = distanceToRoute(currentRoute, selfX, selfY, dirX, dirY)
 
     // ベースコース上に一度でも乗ったことを確認する（リードイン中の誤切替を防止）
     if (!tracker.hasBeenOnBaseRoute && baseRoute) {
@@ -236,24 +236,23 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
       tracker.lastManualReloadTick = manualReloadTick
     }
 
-    let shouldRescan = isManualReload
-    if (!shouldRescan && tracker.hasBeenOnBaseRoute) {
-      // 1. マニュアル Uターン検知（同じ道路上で進行方向が逆転した状態が3回連続）
-      const isUTurn = minDist <= 12000 && minAlignedDist > 25000
-      if (isUTurn) {
-        tracker.uTurnStreak += 1
-      } else {
-        tracker.uTurnStreak = 0
-      }
+    const curUTurnCount = world?.uTurnCount ?? 0
+    const hasManualUTurn = curUTurnCount > tracker.lastUTurnCount
+    if (curUTurnCount !== tracker.lastUTurnCount) {
+      tracker.lastUTurnCount = curUTurnCount
+    }
 
-      // 2. マニュアル分岐ターン検知（本コースから 250m 以上明確に逸脱した状態が5回連続）
-      if (minDist > 25000) {
+    // 座標サンプリング誤差や急カーブで勝手にコース名が変わらないよう、
+    // 手動リロードボタン・Zwift本体の実Uターン検知(reverse反転)・または本コースから600m以上15回連続逸脱した分岐ターン時のみ再読込する
+    let shouldRescan = isManualReload || hasManualUTurn
+    if (!shouldRescan && tracker.hasBeenOnBaseRoute) {
+      if (minDist > 60000) {
         tracker.offRouteStreak += 1
       } else {
         tracker.offRouteStreak = 0
       }
 
-      if (tracker.uTurnStreak >= 3 || tracker.offRouteStreak >= 5) {
+      if (tracker.offRouteStreak >= 15) {
         shouldRescan = true
       }
     }
@@ -287,7 +286,6 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
           tracker.overrideRoute = matched.route
         }
       }
-      tracker.uTurnStreak = 0
       tracker.offRouteStreak = 0
     }
 
@@ -304,6 +302,7 @@ export function MapWidget({ config, metrics, settings }: WidgetProps): React.JSX
     world?.distanceM,
     world?.routeId,
     world?.trail,
+    world?.uTurnCount,
     world?.worldName,
     worldMeta
   ])

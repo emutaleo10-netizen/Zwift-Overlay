@@ -21,7 +21,7 @@ class DebugLogger {
 
   constructor() {
     const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming')
-    const logDir = path.join(appData, 'zwift-overlay', 'logs')
+    const logDir = path.join(appData, 'zoverlay', 'logs')
     try {
       fs.mkdirSync(logDir, { recursive: true })
     } catch {

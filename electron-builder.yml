@@ -1,5 +1,5 @@
-appId: com.zwiftoverlay.app
-productName: Zwift Overlay
+appId: com.zoverlay.app
+productName: ZOverlay
 directories:
   buildResources: build
   output: dist

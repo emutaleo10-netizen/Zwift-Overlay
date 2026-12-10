@@ -1,11 +1,11 @@
-# Zwift Overlay (v0.1.3)
+# ZOverlay (v0.1.4)
 
 [English](README.md) | 日本語
 
 Windows 向けのカスタマイズ可能な Zwift 用リアルタイム HUD オーバーレイアプリです（日本語 / English のアプリ内言語切替に対応）。
 Electron + TypeScript + React + Tailwind CSS で構築されており、Zwift の画面上に Best Effort パワー・Normalized Power・W'bal タコメーター・集団タイムギャップ（Mind the Gap）・コース全体の高低差プロファイル付きインタラクティブマップを重ねて表示できます。
 
-![Zwift Overlay ライド画面](docs/images/ride_hud.jpg)
+![ZOverlay ライド画面](docs/images/zoverlay_promo_ja.png)
 
 ---
 
@@ -58,17 +58,17 @@ Electron + TypeScript + React + Tailwind CSS で構築されており、Zwift �
 
 ### 方法1: インストーラーから導入する（推奨）
 
-1. 本リポジトリの Releases ページから最新の `Zwift-Overlay-Setup-0.1.3.exe` をダウンロードします。
+1. 本リポジトリの Releases ページから最新の `ZOverlay-Setup-0.1.4.exe` をダウンロードします。
 2. インストーラーを実行してインストールします。
-3. スタートメニューまたはデスクトップの「Zwift Overlay」から起動します。
+3. スタートメニューまたはデスクトップの「ZOverlay」から起動します。
 
 ### 方法2: ソースコードからビルド・起動する
 
 Node.js 20 以上が必要です。
 
 ```powershell
-git clone https://github.com/<your-username>/zwift-overlay.git
-cd zwift-overlay
+git clone https://github.com/emutaleo10-netizen/ZOverlay.git
+cd ZOverlay
 npm install
 ```
 
@@ -78,7 +78,7 @@ npm install
 npm run dev
 ```
 
-本番ビルドおよび Windows インストーラー（`dist/Zwift Overlay-Setup-0.1.3.exe`）を作成する場合:
+本番ビルドおよび Windows インストーラー（`dist/ZOverlay-Setup-0.1.4.exe`）を作成する場合:
 
 ```powershell
 npm run dist
@@ -92,7 +92,7 @@ npm run dist
 Zwift 内の設定画面でディスプレイモードを「ウィンドウ（Windowed）」または「ボーダーレスウィンドウ」にします。
 
 ### 2. データソースを設定する
-タスクバーのシステムトレイ（通知領域）にある Zwift Overlay アイコンを右クリックして「設定を開く」（またはショートカット `Ctrl+Alt+S`）を開き、「データソース / ライド」セクションを設定します。
+タスクバーのシステムトレイ（通知領域）にある ZOverlay アイコンを右クリックして「設定を開く」（またはショートカット `Ctrl+Alt+S`）を開き、「データソース / ライド」セクションを設定します。
 
 - Zwift ライブ通信（Relay API / 遅延ゼロ）
   - Zwift 公式 Relay サーバー経由で遅延ゼロのリアルタイムデータ（パワー・心拍・ケイデンス・周囲ライダー・コース情報）を取得します。
@@ -134,5 +134,5 @@ Zwift 内の設定画面でディスプレイモードを「ウィンドウ（Wi
 
 ## 免責事項・ライセンス
 
-- 本プロジェクトは非公式のオープンソースソフトウェアであり、Zwift, Inc. とは一切関係ありません。
+- ZOverlay は非公式のオープンソースソフトウェアであり、Zwift, Inc. とは一切関係ありません。Zwift は Zwift, Inc. の登録商標です。
 - ライセンス: [MIT License](LICENSE)
